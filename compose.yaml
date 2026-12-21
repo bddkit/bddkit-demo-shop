@@ -1,0 +1,82 @@
+# The whole stand: `docker compose up --wait`. Vault runs in dev mode with a
+# fixed token and Postgres keeps its data in memory, so every port is bound to
+# 127.0.0.1 and the stand is reset as a whole: `docker compose down`.
+services:
+  postgres:
+    image: postgres:18.7-bookworm
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop
+      POSTGRES_DB: shop
+    tmpfs:
+      - /var/lib/postgresql
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      # Over TCP: the temporary server of the first start listens on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "shop", "-d", "shop"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  vault:
+    image: hashicorp/vault:2.2.2
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: dev-only-token
+      VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+    cap_add:
+      - IPC_LOCK
+    ports:
+      - "127.0.0.1:8200:8200"
+    healthcheck:
+      test: ["CMD", "vault", "status", "-address=http://127.0.0.1:8200"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    build: .
+    image: bddkit-demo-shop
+    # Always build, so a changed source is never run as an old image.
+    pull_policy: build
+    command: ["migrate", "--seed"]
+    environment:
+      DATABASE_URL: postgres://shop:shop@postgres:5432/shop
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  shop:
+    # Built by `migrate`; one build for both.
+    image: bddkit-demo-shop
+    pull_policy: never
+    init: true
+    environment:
+      SHOP_LISTEN_ADDR: 0.0.0.0:8080
+      DATABASE_URL: postgres://shop:shop@postgres:5432/shop
+      VAULT_ADDR: http://vault:8200
+      SHOP_UPSTREAM_TIMEOUT_MS: "2000"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      vault:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
