@@ -1,0 +1,17 @@
+# The stand of ../compose.yaml. The addresses and credentials are the fixed
+# ones of that local stand.
+paths: [shop/]
+templates: [steps/]
+
+resources:
+  api:
+    shop:
+      base_url: http://127.0.0.1:8080
+  db:
+    shop:
+      dsn: postgres://shop:shop@127.0.0.1:5432/shop
+  vault:
+    root:
+      address: http://127.0.0.1:8200
+      method: token
+      token: dev-only-token
