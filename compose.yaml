@@ -82,6 +82,9 @@ services:
       VAULT_ROLE_ID: shop-dev-role-id
       VAULT_SECRET_ID: shop-dev-secret-id
       SHOP_UPSTREAM_TIMEOUT_MS: "2000"
+      SMTP_URL: smtp://mailpit:1025
+      SHOP_CODE_TTL_SECS: "900"
+      SHOP_CODE_ATTEMPTS: "5"
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
