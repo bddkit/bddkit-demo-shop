@@ -5,25 +5,10 @@
 
 mod common;
 
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use common::{closed, shop, spawn};
+use common::{closed, post, shop, spawn, srp_client, stand_config};
 use serde_json::{Value, json};
-use shop::config::ServeConfig;
-
-async fn post(shop: &str, path: &str, body: &str) -> (u16, Value) {
-    let response = reqwest::Client::new()
-        .post(format!("http://{shop}/api/v1/{path}"))
-        .header("content-type", "application/json")
-        .body(body.to_owned())
-        .send()
-        .await
-        .unwrap();
-    let status = response.status().as_u16();
-    let body = response.text().await.unwrap();
-    // 202 and 204 carry no body.
-    (status, serde_json::from_str(&body).unwrap_or_default())
-}
 
 fn customer(field: &str, value: Value) -> String {
     let mut body = json!({
@@ -55,6 +40,11 @@ async fn a_malformed_request_is_422() {
         customer("salt", json!("zz")),
         customer("salt", json!("")),
         customer("verifier", json!("xyz")),
+        // 0 modulo N: any password would log in.
+        customer("verifier", json!("0")),
+        customer("verifier", json!("000")),
+        customer("verifier", json!(format!("{:x}", srp_client::n()))),
+        customer("verifier", json!(format!("{:X}", srp_client::n()))),
         customer("verifier", json!(long)),
         customer("verifier", json!(null)),
         customer("extra", json!(1)),
@@ -98,26 +88,9 @@ async fn while_vault_is_down_every_route_answers_503() {
     }
 }
 
-/// A shop over the stand, with its own `AppRole`. No letter leaves it.
-async fn stand_shop() -> String {
-    let env = |name, default: &str| std::env::var(name).unwrap_or_else(|_| default.to_owned());
-    let config = ServeConfig {
-        listen: "127.0.0.1:0".parse().unwrap(),
-        database_url: env("DATABASE_URL", "postgres://shop:shop@127.0.0.1:5432/shop"),
-        vault_addr: env("VAULT_ADDR", "http://127.0.0.1:8200"),
-        vault_role_id: "shop-dev-role-id".to_owned(),
-        vault_secret_id: "shop-dev-secret-id".to_owned(),
-        upstream_timeout: Duration::from_secs(5),
-        smtp_url: format!("smtp://{}", closed().await),
-        code_ttl: Duration::from_secs(900),
-        code_attempts: 5,
-    };
-    spawn(shop::app(&config).await.unwrap()).await
-}
-
 #[tokio::test]
 async fn codes_tried_at_the_same_time_share_the_attempts() {
-    let shop = stand_shop().await;
+    let shop = spawn(shop::app(&stand_config().await).await.unwrap()).await;
     // The database outlives the run.
     let run = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
     let email = format!("parallel-{}@example.com", run.as_nanos());

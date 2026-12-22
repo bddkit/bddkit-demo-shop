@@ -4,6 +4,7 @@ mod customers;
 mod entity;
 mod error;
 mod health;
+mod login;
 pub mod seed;
 pub mod vault;
 
@@ -20,6 +21,7 @@ use sea_orm::{ConnectOptions, Database, DatabaseConnection, DbErr};
 
 use crate::config::ServeConfig;
 use crate::error::ApiError;
+use crate::login::Logins;
 use crate::vault::Vault;
 
 #[derive(Clone)]
@@ -30,6 +32,9 @@ struct AppState {
     mailer: AsyncSmtpTransport<Tokio1Executor>,
     code_ttl: Duration,
     code_attempts: i32,
+    logins: Arc<Logins>,
+    login_ttl: Duration,
+    session_ttl: Duration,
 }
 
 /// Builds the router. The database pool connects on first use, so the shop
@@ -51,6 +56,9 @@ pub async fn app(config: &ServeConfig) -> Result<Router, Box<dyn std::error::Err
         mailer: mailer(&config.smtp_url, config.upstream_timeout)?,
         code_ttl: config.code_ttl,
         code_attempts: config.code_attempts,
+        logins: Arc::default(),
+        login_ttl: config.login_ttl,
+        session_ttl: config.session_ttl,
     };
     Ok(Router::new()
         .route("/healthz", get(health::healthz))
@@ -60,6 +68,8 @@ pub async fn app(config: &ServeConfig) -> Result<Router, Box<dyn std::error::Err
         .route("/api/v1/customers", post(customers::register))
         .route("/api/v1/customers/confirm", post(customers::confirm))
         .route("/api/v1/customers/resend-code", post(customers::resend))
+        .route("/api/v1/auth/srp/start", post(login::start))
+        .route("/api/v1/auth/srp/finish", post(login::finish))
         .fallback(async || ApiError::new(StatusCode::NOT_FOUND, "not_found", "no such route"))
         .method_not_allowed_fallback(async || {
             ApiError::new(
