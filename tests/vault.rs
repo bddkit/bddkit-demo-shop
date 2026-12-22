@@ -46,7 +46,7 @@ async fn root(method: reqwest::Method, path: &str, body: Value) -> Value {
 
 fn refused(result: Result<String, VaultError>) {
     match result {
-        Err(VaultError::Status(status)) => assert_eq!(status.as_u16(), 400),
+        Err(VaultError::Status(status, _)) => assert_eq!(status.as_u16(), 400),
         other => panic!("expected a refusal, got {other:?}"),
     }
 }
@@ -194,6 +194,31 @@ async fn a_call_gives_up_after_the_limit_login_included() {
 }
 
 #[tokio::test]
+async fn a_failure_names_the_api_path_and_nothing_else() {
+    let login = Router::new().route(
+        "/v1/auth/approle/login",
+        post(async || axum::Json(json!({"auth": {"client_token": "t", "lease_duration": 60}}))),
+    );
+    let empty = login.clone().route(
+        "/v1/transit/encrypt/shop-pii",
+        post(async || axum::Json(json!({}))),
+    );
+    for (router, expected) in [
+        (Router::new(), "auth/approle/login: answered 404 Not Found"),
+        (login, "transit/encrypt/shop-pii: answered 404 Not Found"),
+        (
+            empty,
+            "transit/encrypt/shop-pii: unexpected answer: no /data/ciphertext",
+        ),
+    ] {
+        let (address, _) = stand_in(Some(router)).await;
+        let vault = Vault::new(&address, "role", "secret", LIMIT).unwrap();
+        let error = vault.encrypt("customer-1", "Ada").await.unwrap_err();
+        assert_eq!(error.to_string(), expected);
+    }
+}
+
+#[tokio::test]
 async fn a_refused_token_is_replaced_by_a_new_login() {
     let logins = Arc::new(AtomicUsize::new(0));
     let counter = Arc::clone(&logins);
@@ -220,7 +245,7 @@ async fn a_refused_token_is_replaced_by_a_new_login() {
 
     let first = vault.encrypt("customer-1", "Ada").await;
     assert!(
-        matches!(first, Err(VaultError::Status(StatusCode::FORBIDDEN))),
+        matches!(first, Err(VaultError::Status(StatusCode::FORBIDDEN, _))),
         "{first:?}"
     );
     vault.encrypt("customer-1", "Ada").await.unwrap();
