@@ -35,6 +35,8 @@ pub struct ServeConfig {
     pub database_url: String,
     /// Without a trailing slash.
     pub vault_addr: String,
+    pub vault_role_id: String,
+    pub vault_secret_id: String,
     /// Limit on one call to Postgres or Vault.
     pub upstream_timeout: Duration,
 }
@@ -49,6 +51,8 @@ impl ServeConfig {
         let vault_addr = url(env, "VAULT_ADDR", &["http"], "an http:// URL")?
             .trim_end_matches('/')
             .to_owned();
+        let vault_role_id = required(env, "VAULT_ROLE_ID")?;
+        let vault_secret_id = required(env, "VAULT_SECRET_ID")?;
         let upstream_timeout = required(env, "SHOP_UPSTREAM_TIMEOUT_MS")?
             .parse()
             .ok()
@@ -62,6 +66,8 @@ impl ServeConfig {
             listen,
             database_url,
             vault_addr,
+            vault_role_id,
+            vault_secret_id,
             upstream_timeout,
         })
     }
@@ -101,10 +107,12 @@ fn url(
 mod tests {
     use super::*;
 
-    const GOOD: [(&str, &str); 4] = [
+    const GOOD: [(&str, &str); 6] = [
         ("SHOP_LISTEN_ADDR", "127.0.0.1:8080"),
         ("DATABASE_URL", "postgres://shop:hunter2@db/shop"),
         ("VAULT_ADDR", "http://vault:8200/"),
+        ("VAULT_ROLE_ID", "role"),
+        ("VAULT_SECRET_ID", "secret"),
         ("SHOP_UPSTREAM_TIMEOUT_MS", "1500"),
     ];
 
