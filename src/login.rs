@@ -17,9 +17,9 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use tokio::time::Instant;
 
-use crate::AppState;
-use crate::customers::{body, column, invalid};
+use crate::customers::{body, invalid};
 use crate::error::ApiError;
+use crate::{AppState, column, hex};
 
 /// Bytes of `N`, the most a number of the group takes.
 const GROUP_BYTES: usize = 512;
@@ -28,6 +28,7 @@ const PROOF_BYTES: usize = 32;
 
 /// A started login, waiting for the client's proof.
 struct Pending {
+    customer_id: String,
     identity: String,
     salt: Vec<u8>,
     verifier: Vec<u8>,
@@ -81,10 +82,6 @@ fn invalid_credentials() -> ApiError {
     )
 }
 
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
 pub async fn start(
     State(state): State<AppState>,
     json: Result<Json<Start>, JsonRejection>,
@@ -110,11 +107,7 @@ pub async fn start(
     let (Some(salt_bytes), Some(verifier)) = (hex_bytes(&salt, 128), hex_bytes(&verifier, 1024))
     else {
         eprintln!("srp: customer {id}: the stored salt or verifier cannot be read");
-        return Err(ApiError::new(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "internal",
-            "the request failed",
-        ));
+        return Err(ApiError::internal());
     };
     // ponytail: about 3 ms here and 8 ms in `finish` on an async worker, in a
     // release build; `spawn_blocking` if the rate of logins ever matters.
@@ -124,6 +117,7 @@ pub async fn start(
     state.logins.put(
         login_id.clone(),
         Pending {
+            customer_id: id,
             // The client lowers the address the same way.
             identity: asked.email.to_lowercase(),
             salt: salt_bytes,
@@ -152,7 +146,7 @@ pub async fn finish(
     let Some(login) = state.logins.take(&sent.login_id) else {
         return Err(invalid_credentials());
     };
-    let m2 = prove(
+    let (m2, key) = prove(
         &login.identity,
         &login.salt,
         &login.b,
@@ -174,15 +168,14 @@ pub async fn finish(
     let expires = (now - time::Duration::nanoseconds(now.nanosecond().into())) + state.session_ttl;
     let expires_at = expires.format(&Rfc3339).map_err(|error| {
         eprintln!("srp: the end of a session cannot be written: {error}");
-        ApiError::new(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "internal",
-            "the request failed",
-        )
+        ApiError::internal()
     })?;
+    let session_id = state
+        .sessions
+        .open(login.customer_id, hex(&key), state.session_ttl);
     Ok(Json(json!({
         "m2": hex(&m2),
-        "session_id": hex(&rand::random::<[u8; 16]>()),
+        "session_id": session_id,
         "expires_at": expires_at,
     })))
 }
@@ -218,7 +211,8 @@ fn server_public(b: &[u8], verifier: &[u8]) -> Vec<u8> {
     ServerG4096::<Sha256>::new().compute_public_ephemeral(b, verifier)
 }
 
-/// `M2`, if `M1` shows that the client knows the password.
+/// `M2` and the session key `K`, if `M1` shows that the client knows the
+/// password.
 fn prove(
     identity: &str,
     salt: &[u8],
@@ -226,7 +220,7 @@ fn prove(
     verifier: &[u8],
     a_pub: &[u8],
     m1: &[u8],
-) -> Option<Vec<u8>> {
+) -> Option<(Vec<u8>, Vec<u8>)> {
     // The crate hashes A as given, the protocol without leading zeros, and it
     // panics on an A longer than N.
     let a_pub = trimmed(a_pub);
@@ -239,8 +233,9 @@ fn prove(
     let server = ServerG4096::<Sha256>::new()
         .process_reply(identity.as_bytes(), salt, b, verifier, a_pub)
         .ok()?;
-    server.verify_client(&proof).ok()?;
-    Some(server.proof().to_vec())
+    // Not `server.key()`, which is `S`: `K` is its hash.
+    let key = server.verify_client(&proof).ok()?;
+    Some((server.proof().to_vec(), key.to_vec()))
 }
 
 #[cfg(test)]
@@ -292,7 +287,7 @@ mod tests {
         }
     }
 
-    fn prove_with(e: &Exchange, a_pub: &[u8], m1: &[u8]) -> Option<Vec<u8>> {
+    fn prove_with(e: &Exchange, a_pub: &[u8], m1: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
         prove(IDENTITY, &e.salt, &e.b, &e.verifier, a_pub, m1)
     }
 
@@ -308,8 +303,9 @@ mod tests {
             assert!(logins < 4000, "not covered: {names:?} {short:?}");
             let e = exchange(logins);
             let p = &e.proof;
-            let m2 = prove_with(&e, &wire(&p.a_pub.to_bytes_be()), &wire(&p.m1));
-            assert_eq!(m2.as_deref(), Some(&p.m2[..]), "login {logins}");
+            let proved = prove_with(&e, &wire(&p.a_pub.to_bytes_be()), &wire(&p.m1));
+            let expected = (p.m2.to_vec(), p.key.to_vec());
+            assert_eq!(proved, Some(expected), "login {logins}");
             let found = [
                 e.verifier.len() < 512,
                 p.a_pub.to_bytes_be().len() < 512,

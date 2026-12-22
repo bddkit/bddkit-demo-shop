@@ -21,6 +21,7 @@ publish.workspace = true
 [dependencies]
 axum = "0.8"
 base64 = "0.22"
+hawk = "5"
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1"] }
 migration = { path = "migration" }
 rand = "0.10"

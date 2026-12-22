@@ -10,14 +10,14 @@ use axum::http::StatusCode;
 use lettre::message::Mailbox;
 use lettre::message::header::ContentType;
 use lettre::{Address, AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
-use sea_orm::{ConnectionTrait, DbBackend, QueryResult, Statement, Value as SqlValue};
+use sea_orm::{ConnectionTrait, Value as SqlValue};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::AppState;
 use crate::error::ApiError;
 use crate::login;
+use crate::{AppState, column, statement};
 
 const SENDER: &str = "Shop <shop@example.com>";
 
@@ -240,31 +240,7 @@ pub async fn resend(
     Ok(StatusCode::ACCEPTED)
 }
 
-fn statement(sql: &str, values: Vec<SqlValue>) -> Statement {
-    Statement::from_sql_and_values(DbBackend::Postgres, sql, values)
-}
-
-pub(crate) fn column<T: sea_orm::TryGetable>(row: &QueryResult, name: &str) -> Result<T, ApiError> {
-    row.try_get("", name).map_err(|error| {
-        eprintln!("postgres: column {name}: {error}");
-        ApiError::new(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "internal",
-            "the request failed",
-        )
-    })
-}
-
 impl AppState {
-    pub(crate) async fn one(
-        &self,
-        sql: &str,
-        values: Vec<SqlValue>,
-    ) -> Result<Option<QueryResult>, ApiError> {
-        self.query(self.db.query_one_raw(statement(sql, values)))
-            .await
-    }
-
     /// Returns the number of rows written.
     async fn execute(&self, sql: &str, values: Vec<SqlValue>) -> Result<u64, ApiError> {
         let done = self

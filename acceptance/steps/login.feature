@@ -5,7 +5,7 @@ Feature: Login steps
 
     Given I use "shop" api
 
-  @exports(login_id,login_A,login_M1,login_M2)
+  @exports(login_id,login_A,login_M1,login_M2,login_sessionKey)
   @imports(customer_email,customer_password)
   Scenario: the customer sends a login proof
     The two requests of an SRP-6a login. The answer is checked by the next step.
@@ -35,7 +35,7 @@ Feature: Login steps
       """
     When I request "/api/v1/auth/srp/finish" using HTTP POST
 
-  @exports(login_id,login_A,login_M1)
+  @exports(login_id,login_A,login_M1,login_sessionKey,session_id)
   @imports(customer_email,customer_password)
   Scenario: the customer logs in
     A successful login.
@@ -47,6 +47,7 @@ Feature: Login steps
       """
       {"m2": "<<login_M2>>"}
       """
+    And extract "session_id" from JSON as "session_id"
 
   @imports(customer_email)
   Scenario: the customer logs in with a wrong password
