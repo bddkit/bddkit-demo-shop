@@ -1,0 +1,164 @@
+Feature: Catalog steps
+
+  Background:
+    Every request of these steps goes to the shop.
+
+    Given I use "shop" api
+
+  Scenario: I open the list of categories
+    Asks for the categories.
+
+    When I request "/api/v1/categories" using HTTP GET
+    Then the response code is 200
+
+  Scenario: the catalog has the categories Electronics, Books, Clothing and Home
+    Checks that there are exactly these four categories.
+
+    Then the response body equals JSON:
+      """
+      {"items": [
+        {"slug": "books", "name": "Books"},
+        {"slug": "clothing", "name": "Clothing"},
+        {"slug": "electronics", "name": "Electronics"},
+        {"slug": "home", "name": "Home"}
+      ]}
+      """
+
+  Scenario: I browse the whole catalog
+    Asks for the first page of all products.
+
+    When I request "/api/v1/products" using HTTP GET
+    Then the response code is 200
+
+  Scenario: I browse the category "{category:text}"
+    Asks for the products of one category.
+
+    Given the query parameter "category" is "<<category>>"
+    When I request "/api/v1/products" using HTTP GET
+    Then the response code is 200
+
+  Scenario: I search the catalog for "{text:text}"
+    Searches the products by name.
+
+    Given the query parameter "q" is "<<text>>"
+    When I request "/api/v1/products" using HTTP GET
+    Then the response code is 200
+
+  Scenario: I look for products priced from {from:uint} to {to:uint} cents
+    Filters the products by price.
+
+    Given the query parameter "price_min" is "<<from>>"
+    And the query parameter "price_max" is "<<to>>"
+    When I request "/api/v1/products" using HTTP GET
+    Then the response code is 200
+
+  Scenario: I look for books in the language "{language:text}"
+    Filters the books by language.
+
+    Given the query parameter "category" is "books"
+    And the query parameter "attr.language" is "<<language>>"
+    When I request "/api/v1/products" using HTTP GET
+    Then the response code is 200
+
+  Scenario: I look for clothing in size "{size:text}"
+    Filters the clothing by size.
+
+    Given the query parameter "category" is "clothing"
+    And the query parameter "attr.size" is "<<size>>"
+    # The largest page, so that the named products are in the answer.
+    And the query parameter "per_page" is "100"
+    When I request "/api/v1/products" using HTTP GET
+    Then the response code is 200
+
+  Scenario: I look for clothing in size "{size:text}" and color "{color:text}"
+    Filters the clothing by size and color.
+
+    Given the query parameter "category" is "clothing"
+    And the query parameter "attr.size" is "<<size>>"
+    And the query parameter "attr.color" is "<<color>>"
+    When I request "/api/v1/products" using HTTP GET
+    Then the response code is 200
+
+  Scenario: I sort the catalog by "{order:text}"
+    Asks for the products in the given order.
+
+    Given the query parameter "sort" is "<<order>>"
+    When I request "/api/v1/products" using HTTP GET
+    Then the response code is 200
+
+  Scenario: I open page {page:uint} of the category "{category:text}" with {size:uint} products per page
+    Asks for one page of a category.
+
+    Given the query parameter "category" is "<<category>>"
+    And the query parameter "page" is "<<page>>"
+    And the query parameter "per_page" is "<<size>>"
+    When I request "/api/v1/products" using HTTP GET
+    Then the response code is 200
+
+  Scenario: {count:uint} products are found
+    Checks the total number of matches.
+
+    Then the response body contains JSON:
+      """
+      {"total": <<count>>}
+      """
+
+  Scenario: the page shows {count:uint} products
+    Checks the number of products on the page.
+
+    Then the JSON node "items" should have <<count>> elements
+
+  Scenario: the first product is "{name:text}"
+    Checks which product leads the list.
+
+    When extract "items[0].name" from JSON as "first"
+    Then variable "first" should be equal to "<<name>>"
+
+  Scenario: "{name:text}" is among the products
+    Checks that the page has the product.
+
+    Then the JSON node "items[name='<<name>>']" should exist
+
+  Scenario: "{name:text}" is not among the products
+    Checks that the page lacks the product.
+
+    Then the JSON node "items[name='<<name>>']" should not exist
+
+  Scenario: every product is in the category "{category:text}"
+    Checks that no other category got into the page.
+
+    Then the JSON node "items[category!='<<category>>']" should not exist
+
+  Scenario: every product costs from {from:uint} to {to:uint} cents
+    Checks that no price on the page is outside the range.
+
+    Then the JSON node "items[price_cents < <<from>>]" should not exist
+    And the JSON node "items[price_cents > <<to>>]" should not exist
+
+  Scenario: I open the product "{slug:text}"
+    Opens a product by its address. The answer is checked by the next step.
+
+    When I request "/api/v1/products/<<slug>>" using HTTP GET
+
+  Scenario: I see "{name:text}" priced at {price:uint} cents
+    Checks the name and the price of the opened product.
+
+    Then the response code is 200
+    And the response body contains JSON:
+      """
+      {"name": "<<name>>", "price_cents": <<price>>, "currency": "EUR"}
+      """
+
+  Scenario: it is offered in size "{size:text}" and color "{color:text}"
+    Checks that the product has this variant.
+
+    Then the JSON node "variants[attributes.size='<<size>>'][attributes.color='<<color>>']" should exist
+
+  Scenario: there is no such product
+    Checks the refusal for an unknown product.
+
+    Then the response code is 404
+    And the response body contains JSON:
+      """
+      {"error": {"code": "not_found"}}
+      """
