@@ -1,0 +1,14 @@
+# What `cargo deny check advisories sources` fails on.
+[graph]
+all-features = true
+
+[advisories]
+yanked = "deny"
+# The default looks at direct dependencies only.
+unsound = "all"
+# A warning, not a failure: CI passes `-W unmaintained`, which has no key here.
+unmaintained = "all"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

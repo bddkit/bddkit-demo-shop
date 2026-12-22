@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        # `pipefail`: a command piped into `tee` still fails the step.
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.1"
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@0.22.3
+      # `-W unmaintained`: an unmaintained crate is reported and does not fail.
+      - run: cargo deny --locked check -W unmaintained advisories sources
+
+      - name: Start the stand
+        run: docker compose up --wait --wait-timeout 180
+      - name: Install bddkit and its plugins
+        run: |
+          acceptance/install-bddkit.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: bddkit doctor
+        run: |
+          bddkit doctor --config acceptance/bddkit.yaml --live | tee doctor.txt
+          # Warnings leave the exit code at 0; the summary must name none.
+          grep -qx 'no problems found' doctor.txt
+      - name: bddkit run
+        run: bddkit run --config acceptance/bddkit.yaml
+
+      - name: Collect the stand's logs
+        if: failure()
+        run: |
+          docker compose ps -a > compose.log
+          docker compose logs --no-color >> compose.log
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: compose-logs
+          path: compose.log
+          if-no-files-found: ignore
