@@ -1,6 +1,9 @@
+mod catalog;
 pub mod config;
+mod entity;
 mod error;
 mod health;
+pub mod seed;
 
 use std::time::Duration;
 
@@ -37,6 +40,9 @@ pub async fn app(config: &ServeConfig) -> Result<Router, Box<dyn std::error::Err
     };
     Ok(Router::new()
         .route("/healthz", get(health::healthz))
+        .route("/api/v1/categories", get(catalog::categories))
+        .route("/api/v1/products", get(catalog::products))
+        .route("/api/v1/products/{slug}", get(catalog::product))
         .fallback(async || ApiError::new(StatusCode::NOT_FOUND, "not_found", "no such route"))
         .method_not_allowed_fallback(async || {
             ApiError::new(

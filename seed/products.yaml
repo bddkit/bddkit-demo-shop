@@ -1,0 +1,1685 @@
+# Invented products for the demo catalog; `shop migrate --seed` loads them.
+currency: EUR
+categories:
+  - {slug: "electronics", name: "Electronics"}
+  - {slug: "books", name: "Books"}
+  - {slug: "clothing", name: "Clothing"}
+  - {slug: "home", name: "Home"}
+products:
+  - slug: umber-projector
+    category: electronics
+    name: "Umber Projector"
+    description: "Projector by Varnholt."
+    price_cents: 78470
+    attributes: {brand: "Varnholt", screen_size: 11, warranty: "1 year"}
+    variants:
+      - {sku: "EL-001", stock: 2, attributes: {}}
+  - slug: velvet-tablet
+    category: electronics
+    name: "Velvet Tablet"
+    description: "Tablet by Korvane."
+    price_cents: 194690
+    attributes: {brand: "Korvane", screen_size: 55, warranty: "3 years"}
+    variants:
+      - {sku: "EL-002", stock: 12, attributes: {}}
+  - slug: zephyr-projector
+    category: electronics
+    name: "Zephyr Projector"
+    description: "Projector by Tessaro."
+    price_cents: 178830
+    attributes: {brand: "Tessaro", screen_size: 32, warranty: "1 year"}
+    variants:
+      - {sku: "EL-003", stock: 0, attributes: {}}
+  - slug: onyx-projector
+    category: electronics
+    name: "Onyx Projector"
+    description: "Projector by Brindlow."
+    price_cents: 43230
+    attributes: {brand: "Brindlow", screen_size: 55, warranty: "1 year"}
+    variants:
+      - {sku: "EL-004", stock: 10, attributes: {}}
+  - slug: ember-projector
+    category: electronics
+    name: "Ember Projector"
+    description: "Projector by Varnholt."
+    price_cents: 121720
+    attributes: {brand: "Varnholt", screen_size: 14, warranty: "3 years"}
+    variants:
+      - {sku: "EL-005", stock: 1, attributes: {}}
+  - slug: willow-monitor
+    category: electronics
+    name: "Willow Monitor"
+    description: "Monitor by Tessaro."
+    price_cents: 198390
+    attributes: {brand: "Tessaro", screen_size: 11, warranty: "3 years"}
+    variants:
+      - {sku: "EL-006", stock: 7, attributes: {}}
+  - slug: harbor-monitor
+    category: electronics
+    name: "Harbor Monitor"
+    description: "Monitor by Mirelle."
+    price_cents: 155830
+    attributes: {brand: "Mirelle", screen_size: 14, warranty: "2 years"}
+    variants:
+      - {sku: "EL-007", stock: 34, attributes: {}}
+  - slug: indigo-projector
+    category: electronics
+    name: "Indigo Projector"
+    description: "Projector by Brindlow."
+    price_cents: 190830
+    attributes: {brand: "Brindlow", screen_size: 11, warranty: "2 years"}
+    variants:
+      - {sku: "EL-008", stock: 14, attributes: {}}
+  - slug: zephyr-laptop
+    category: electronics
+    name: "Zephyr Laptop"
+    description: "Laptop by Quellby."
+    price_cents: 21970
+    attributes: {brand: "Quellby", screen_size: 11, warranty: "3 years"}
+    variants:
+      - {sku: "EL-009", stock: 7, attributes: {}}
+  - slug: velvet-monitor
+    category: electronics
+    name: "Velvet Monitor"
+    description: "Monitor by Plimsen."
+    price_cents: 198940
+    attributes: {brand: "Plimsen", screen_size: 14, warranty: "2 years"}
+    variants:
+      - {sku: "EL-010", stock: 8, attributes: {}}
+  - slug: quartz-tablet
+    category: electronics
+    name: "Quartz Tablet"
+    description: "Tablet by Korvane."
+    price_cents: 4810
+    attributes: {brand: "Korvane", screen_size: 27, warranty: "3 years"}
+    variants:
+      - {sku: "EL-011", stock: 36, attributes: {}}
+  - slug: cobalt-monitor
+    category: electronics
+    name: "Cobalt Monitor"
+    description: "Monitor by Tessaro."
+    price_cents: 154250
+    attributes: {brand: "Tessaro", screen_size: 11, warranty: "2 years"}
+    variants:
+      - {sku: "EL-012", stock: 15, attributes: {}}
+  - slug: yarrow-television
+    category: electronics
+    name: "Yarrow Television"
+    description: "Television by Varnholt."
+    price_cents: 85480
+    attributes: {brand: "Varnholt", screen_size: 32, warranty: "3 years"}
+    variants:
+      - {sku: "EL-013", stock: 33, attributes: {}}
+  - slug: pebble-laptop
+    category: electronics
+    name: "Pebble Laptop"
+    description: "Laptop by Tessaro."
+    price_cents: 180980
+    attributes: {brand: "Tessaro", screen_size: 11, warranty: "2 years"}
+    variants:
+      - {sku: "EL-014", stock: 20, attributes: {}}
+  - slug: indigo-laptop
+    category: electronics
+    name: "Indigo Laptop"
+    description: "Laptop by Korvane."
+    price_cents: 77280
+    attributes: {brand: "Korvane", screen_size: 11, warranty: "1 year"}
+    variants:
+      - {sku: "EL-015", stock: 2, attributes: {}}
+  - slug: pebble-monitor
+    category: electronics
+    name: "Pebble Monitor"
+    description: "Monitor by Osterly."
+    price_cents: 63330
+    attributes: {brand: "Osterly", screen_size: 11, warranty: "1 year"}
+    variants:
+      - {sku: "EL-016", stock: 30, attributes: {}}
+  - slug: dune-television
+    category: electronics
+    name: "Dune Television"
+    description: "Television by Korvane."
+    price_cents: 154590
+    attributes: {brand: "Korvane", screen_size: 55, warranty: "1 year"}
+    variants:
+      - {sku: "EL-017", stock: 32, attributes: {}}
+  - slug: kestrel-projector
+    category: electronics
+    name: "Kestrel Projector"
+    description: "Projector by Brindlow."
+    price_cents: 177760
+    attributes: {brand: "Brindlow", screen_size: 24, warranty: "1 year"}
+    variants:
+      - {sku: "EL-018", stock: 20, attributes: {}}
+  - slug: harbor-tablet
+    category: electronics
+    name: "Harbor Tablet"
+    description: "Tablet by Osterly."
+    price_cents: 180600
+    attributes: {brand: "Osterly", screen_size: 24, warranty: "2 years"}
+    variants:
+      - {sku: "EL-019", stock: 24, attributes: {}}
+  - slug: nimbus-television
+    category: electronics
+    name: "Nimbus Television"
+    description: "Television by Varnholt."
+    price_cents: 156590
+    attributes: {brand: "Varnholt", screen_size: 24, warranty: "2 years"}
+    variants:
+      - {sku: "EL-020", stock: 12, attributes: {}}
+  - slug: umber-television
+    category: electronics
+    name: "Umber Television"
+    description: "Television by Mirelle."
+    price_cents: 130630
+    attributes: {brand: "Mirelle", screen_size: 27, warranty: "1 year"}
+    variants:
+      - {sku: "EL-021", stock: 8, attributes: {}}
+  - slug: garnet-laptop
+    category: electronics
+    name: "Garnet Laptop"
+    description: "Laptop by Korvane."
+    price_cents: 49850
+    attributes: {brand: "Korvane", screen_size: 55, warranty: "3 years"}
+    variants:
+      - {sku: "EL-022", stock: 24, attributes: {}}
+  - slug: lumen-laptop
+    category: electronics
+    name: "Lumen Laptop"
+    description: "Laptop by Osterly."
+    price_cents: 76490
+    attributes: {brand: "Osterly", screen_size: 32, warranty: "1 year"}
+    variants:
+      - {sku: "EL-023", stock: 2, attributes: {}}
+  - slug: yarrow-laptop
+    category: electronics
+    name: "Yarrow Laptop"
+    description: "Laptop by Mirelle."
+    price_cents: 50180
+    attributes: {brand: "Mirelle", screen_size: 27, warranty: "3 years"}
+    variants:
+      - {sku: "EL-024", stock: 34, attributes: {}}
+  - slug: quartz-television
+    category: electronics
+    name: "Quartz Television"
+    description: "Television by Tessaro."
+    price_cents: 171930
+    attributes: {brand: "Tessaro", screen_size: 55, warranty: "1 year"}
+    variants:
+      - {sku: "EL-025", stock: 39, attributes: {}}
+  - slug: zephyr-tablet
+    category: electronics
+    name: "Zephyr Tablet"
+    description: "Tablet by Tessaro."
+    price_cents: 128270
+    attributes: {brand: "Tessaro", screen_size: 11, warranty: "2 years"}
+    variants:
+      - {sku: "EL-026", stock: 40, attributes: {}}
+  - slug: velvet-television
+    category: electronics
+    name: "Velvet Television"
+    description: "Television by Brindlow."
+    price_cents: 5460
+    attributes: {brand: "Brindlow", screen_size: 55, warranty: "2 years"}
+    variants:
+      - {sku: "EL-027", stock: 26, attributes: {}}
+  - slug: tundra-laptop
+    category: electronics
+    name: "Tundra Laptop"
+    description: "Laptop by Tessaro."
+    price_cents: 21480
+    attributes: {brand: "Tessaro", screen_size: 27, warranty: "1 year"}
+    variants:
+      - {sku: "EL-028", stock: 15, attributes: {}}
+  - slug: onyx-tablet
+    category: electronics
+    name: "Onyx Tablet"
+    description: "Tablet by Quellby."
+    price_cents: 52730
+    attributes: {brand: "Quellby", screen_size: 32, warranty: "2 years"}
+    variants:
+      - {sku: "EL-029", stock: 37, attributes: {}}
+  - slug: kestrel-tablet
+    category: electronics
+    name: "Kestrel Tablet"
+    description: "Tablet by Osterly."
+    price_cents: 194190
+    attributes: {brand: "Osterly", screen_size: 27, warranty: "1 year"}
+    variants:
+      - {sku: "EL-030", stock: 27, attributes: {}}
+  - slug: amber-laptop
+    category: electronics
+    name: "Amber Laptop"
+    description: "Laptop by Plimsen."
+    price_cents: 14520
+    attributes: {brand: "Plimsen", screen_size: 11, warranty: "2 years"}
+    variants:
+      - {sku: "EL-031", stock: 23, attributes: {}}
+  - slug: tundra-monitor
+    category: electronics
+    name: "Tundra Monitor"
+    description: "Monitor by Varnholt."
+    price_cents: 99210
+    attributes: {brand: "Varnholt", screen_size: 11, warranty: "2 years"}
+    variants:
+      - {sku: "EL-032", stock: 7, attributes: {}}
+  - slug: dune-laptop
+    category: electronics
+    name: "Dune Laptop"
+    description: "Laptop by Tessaro."
+    price_cents: 10660
+    attributes: {brand: "Tessaro", screen_size: 55, warranty: "1 year"}
+    variants:
+      - {sku: "EL-033", stock: 20, attributes: {}}
+  - slug: fjord-monitor
+    category: electronics
+    name: "Fjord Monitor"
+    description: "Monitor by Osterly."
+    price_cents: 88780
+    attributes: {brand: "Osterly", screen_size: 32, warranty: "3 years"}
+    variants:
+      - {sku: "EL-034", stock: 0, attributes: {}}
+  - slug: amber-monitor
+    category: electronics
+    name: "Amber Monitor"
+    description: "Monitor by Brindlow."
+    price_cents: 155410
+    attributes: {brand: "Brindlow", screen_size: 14, warranty: "1 year"}
+    variants:
+      - {sku: "EL-035", stock: 24, attributes: {}}
+  - slug: meadow-television
+    category: electronics
+    name: "Meadow Television"
+    description: "Television by Korvane."
+    price_cents: 195380
+    attributes: {brand: "Korvane", screen_size: 32, warranty: "1 year"}
+    variants:
+      - {sku: "EL-036", stock: 36, attributes: {}}
+  - slug: willow-television
+    category: electronics
+    name: "Willow Television"
+    description: "Television by Osterly."
+    price_cents: 127510
+    attributes: {brand: "Osterly", screen_size: 55, warranty: "2 years"}
+    variants:
+      - {sku: "EL-037", stock: 11, attributes: {}}
+  - slug: nimbus-monitor
+    category: electronics
+    name: "Nimbus Monitor"
+    description: "Monitor by Korvane."
+    price_cents: 140390
+    attributes: {brand: "Korvane", screen_size: 24, warranty: "1 year"}
+    variants:
+      - {sku: "EL-038", stock: 1, attributes: {}}
+  - slug: lumen-monitor
+    category: electronics
+    name: "Lumen Monitor"
+    description: "Monitor by Osterly."
+    price_cents: 129920
+    attributes: {brand: "Osterly", screen_size: 55, warranty: "2 years"}
+    variants:
+      - {sku: "EL-039", stock: 18, attributes: {}}
+  - slug: onyx-television
+    category: electronics
+    name: "Onyx Television"
+    description: "Television by Varnholt."
+    price_cents: 189540
+    attributes: {brand: "Varnholt", screen_size: 11, warranty: "1 year"}
+    variants:
+      - {sku: "EL-040", stock: 36, attributes: {}}
+  - slug: fjord-projector
+    category: electronics
+    name: "Fjord Projector"
+    description: "Projector by Quellby."
+    price_cents: 146190
+    attributes: {brand: "Quellby", screen_size: 11, warranty: "3 years"}
+    variants:
+      - {sku: "EL-041", stock: 6, attributes: {}}
+  - slug: saffron-laptop
+    category: electronics
+    name: "Saffron Laptop"
+    description: "Laptop by Korvane."
+    price_cents: 44450
+    attributes: {brand: "Korvane", screen_size: 32, warranty: "2 years"}
+    variants:
+      - {sku: "EL-042", stock: 36, attributes: {}}
+  - slug: lumen-projector
+    category: electronics
+    name: "Lumen Projector"
+    description: "Projector by Plimsen."
+    price_cents: 120270
+    attributes: {brand: "Plimsen", screen_size: 11, warranty: "1 year"}
+    variants:
+      - {sku: "EL-043", stock: 11, attributes: {}}
+  - slug: yarrow-monitor
+    category: electronics
+    name: "Yarrow Monitor"
+    description: "Monitor by Quellby."
+    price_cents: 32430
+    attributes: {brand: "Quellby", screen_size: 27, warranty: "3 years"}
+    variants:
+      - {sku: "EL-044", stock: 25, attributes: {}}
+  - slug: harbor-television
+    category: electronics
+    name: "Harbor Television"
+    description: "Television by Varnholt."
+    price_cents: 12250
+    attributes: {brand: "Varnholt", screen_size: 24, warranty: "3 years"}
+    variants:
+      - {sku: "EL-045", stock: 25, attributes: {}}
+  - slug: nimbus-laptop
+    category: electronics
+    name: "Nimbus Laptop"
+    description: "Laptop by Mirelle."
+    price_cents: 45050
+    attributes: {brand: "Mirelle", screen_size: 32, warranty: "2 years"}
+    variants:
+      - {sku: "EL-046", stock: 5, attributes: {}}
+  - slug: yarrow-tablet
+    category: electronics
+    name: "Yarrow Tablet"
+    description: "Tablet by Tessaro."
+    price_cents: 162660
+    attributes: {brand: "Tessaro", screen_size: 32, warranty: "1 year"}
+    variants:
+      - {sku: "EL-047", stock: 26, attributes: {}}
+  - slug: fjord-laptop
+    category: electronics
+    name: "Fjord Laptop"
+    description: "Laptop by Plimsen."
+    price_cents: 71600
+    attributes: {brand: "Plimsen", screen_size: 27, warranty: "3 years"}
+    variants:
+      - {sku: "EL-048", stock: 36, attributes: {}}
+  - slug: birch-projector
+    category: electronics
+    name: "Birch Projector"
+    description: "Projector by Brindlow."
+    price_cents: 85030
+    attributes: {brand: "Brindlow", screen_size: 14, warranty: "3 years"}
+    variants:
+      - {sku: "EL-049", stock: 25, attributes: {}}
+  - slug: velvet-laptop
+    category: electronics
+    name: "Velvet Laptop"
+    description: "Laptop by Plimsen."
+    price_cents: 143420
+    attributes: {brand: "Plimsen", screen_size: 14, warranty: "1 year"}
+    variants:
+      - {sku: "EL-050", stock: 31, attributes: {}}
+  - slug: tundra-atlas
+    category: books
+    name: "Tundra Atlas"
+    description: "Atlas by Hugo Varela."
+    price_cents: 99140
+    attributes: {author: "Hugo Varela", language: "English", pages: 504}
+    variants:
+      - {sku: "BK-001", stock: 2, attributes: {}}
+  - slug: meadow-almanac
+    category: books
+    name: "Meadow Almanac"
+    description: "Almanac by Dario Penhale."
+    price_cents: 138500
+    attributes: {author: "Dario Penhale", language: "German", pages: 752}
+    variants:
+      - {sku: "BK-002", stock: 4, attributes: {}}
+  - slug: yarrow-chronicle
+    category: books
+    name: "Yarrow Chronicle"
+    description: "Chronicle by Elin Sorvik."
+    price_cents: 166710
+    attributes: {author: "Elin Sorvik", language: "German", pages: 288}
+    variants:
+      - {sku: "BK-003", stock: 16, attributes: {}}
+  - slug: russet-stories
+    category: books
+    name: "Russet Stories"
+    description: "Stories by Celia Marrow."
+    price_cents: 126940
+    attributes: {author: "Celia Marrow", language: "English", pages: 352}
+    variants:
+      - {sku: "BK-004", stock: 10, attributes: {}}
+  - slug: nimbus-almanac
+    category: books
+    name: "Nimbus Almanac"
+    description: "Almanac by Femi Adelbrook."
+    price_cents: 188590
+    attributes: {author: "Femi Adelbrook", language: "German", pages: 528}
+    variants:
+      - {sku: "BK-005", stock: 5, attributes: {}}
+  - slug: lumen-almanac
+    category: books
+    name: "Lumen Almanac"
+    description: "Almanac by Bram Ostwick."
+    price_cents: 115480
+    attributes: {author: "Bram Ostwick", language: "English", pages: 360}
+    variants:
+      - {sku: "BK-006", stock: 18, attributes: {}}
+  - slug: pebble-atlas
+    category: books
+    name: "Pebble Atlas"
+    description: "Atlas by Femi Adelbrook."
+    price_cents: 175510
+    attributes: {author: "Femi Adelbrook", language: "Latvian", pages: 688}
+    variants:
+      - {sku: "BK-007", stock: 21, attributes: {}}
+  - slug: saffron-chronicle
+    category: books
+    name: "Saffron Chronicle"
+    description: "Chronicle by Ada Verrill."
+    price_cents: 192210
+    attributes: {author: "Ada Verrill", language: "French", pages: 432}
+    variants:
+      - {sku: "BK-008", stock: 27, attributes: {}}
+  - slug: velvet-stories
+    category: books
+    name: "Velvet Stories"
+    description: "Stories by Hugo Varela."
+    price_cents: 134050
+    attributes: {author: "Hugo Varela", language: "English", pages: 304}
+    variants:
+      - {sku: "BK-009", stock: 37, attributes: {}}
+  - slug: ember-handbook
+    category: books
+    name: "Ember Handbook"
+    description: "Handbook by Greta Lindqvist."
+    price_cents: 191940
+    attributes: {author: "Greta Lindqvist", language: "German", pages: 648}
+    variants:
+      - {sku: "BK-010", stock: 20, attributes: {}}
+  - slug: dune-chronicle
+    category: books
+    name: "Dune Chronicle"
+    description: "Chronicle by Elin Sorvik."
+    price_cents: 76640
+    attributes: {author: "Elin Sorvik", language: "English", pages: 776}
+    variants:
+      - {sku: "BK-011", stock: 27, attributes: {}}
+  - slug: garnet-stories
+    category: books
+    name: "Garnet Stories"
+    description: "Stories by Hugo Varela."
+    price_cents: 110850
+    attributes: {author: "Hugo Varela", language: "French", pages: 192}
+    variants:
+      - {sku: "BK-012", stock: 33, attributes: {}}
+  - slug: tundra-almanac
+    category: books
+    name: "Tundra Almanac"
+    description: "Almanac by Femi Adelbrook."
+    price_cents: 9890
+    attributes: {author: "Femi Adelbrook", language: "Latvian", pages: 392}
+    variants:
+      - {sku: "BK-013", stock: 16, attributes: {}}
+  - slug: fjord-atlas
+    category: books
+    name: "Fjord Atlas"
+    description: "Atlas by Femi Adelbrook."
+    price_cents: 92140
+    attributes: {author: "Femi Adelbrook", language: "English", pages: 776}
+    variants:
+      - {sku: "BK-014", stock: 31, attributes: {}}
+  - slug: dune-handbook
+    category: books
+    name: "Dune Handbook"
+    description: "Handbook by Ada Verrill."
+    price_cents: 199010
+    attributes: {author: "Ada Verrill", language: "French", pages: 784}
+    variants:
+      - {sku: "BK-015", stock: 36, attributes: {}}
+  - slug: onyx-stories
+    category: books
+    name: "Onyx Stories"
+    description: "Stories by Celia Marrow."
+    price_cents: 53940
+    attributes: {author: "Celia Marrow", language: "German", pages: 472}
+    variants:
+      - {sku: "BK-016", stock: 29, attributes: {}}
+  - slug: nimbus-atlas
+    category: books
+    name: "Nimbus Atlas"
+    description: "Atlas by Bram Ostwick."
+    price_cents: 107450
+    attributes: {author: "Bram Ostwick", language: "German", pages: 432}
+    variants:
+      - {sku: "BK-017", stock: 38, attributes: {}}
+  - slug: indigo-atlas
+    category: books
+    name: "Indigo Atlas"
+    description: "Atlas by Ines Carrow."
+    price_cents: 178020
+    attributes: {author: "Ines Carrow", language: "French", pages: 752}
+    variants:
+      - {sku: "BK-018", stock: 11, attributes: {}}
+  - slug: fjord-stories
+    category: books
+    name: "Fjord Stories"
+    description: "Stories by Hugo Varela."
+    price_cents: 187910
+    attributes: {author: "Hugo Varela", language: "French", pages: 272}
+    variants:
+      - {sku: "BK-019", stock: 4, attributes: {}}
+  - slug: russet-handbook
+    category: books
+    name: "Russet Handbook"
+    description: "Handbook by Celia Marrow."
+    price_cents: 186980
+    attributes: {author: "Celia Marrow", language: "Latvian", pages: 456}
+    variants:
+      - {sku: "BK-020", stock: 6, attributes: {}}
+  - slug: nimbus-handbook
+    category: books
+    name: "Nimbus Handbook"
+    description: "Handbook by Elin Sorvik."
+    price_cents: 34600
+    attributes: {author: "Elin Sorvik", language: "Latvian", pages: 144}
+    variants:
+      - {sku: "BK-021", stock: 8, attributes: {}}
+  - slug: tundra-stories
+    category: books
+    name: "Tundra Stories"
+    description: "Stories by Hugo Varela."
+    price_cents: 69680
+    attributes: {author: "Hugo Varela", language: "French", pages: 344}
+    variants:
+      - {sku: "BK-022", stock: 32, attributes: {}}
+  - slug: harbor-chronicle
+    category: books
+    name: "Harbor Chronicle"
+    description: "Chronicle by Femi Adelbrook."
+    price_cents: 188430
+    attributes: {author: "Femi Adelbrook", language: "Latvian", pages: 552}
+    variants:
+      - {sku: "BK-023", stock: 34, attributes: {}}
+  - slug: russet-atlas
+    category: books
+    name: "Russet Atlas"
+    description: "Atlas by Femi Adelbrook."
+    price_cents: 88010
+    attributes: {author: "Femi Adelbrook", language: "Latvian", pages: 208}
+    variants:
+      - {sku: "BK-024", stock: 9, attributes: {}}
+  - slug: saffron-atlas
+    category: books
+    name: "Saffron Atlas"
+    description: "Atlas by Jonas Pell."
+    price_cents: 93870
+    attributes: {author: "Jonas Pell", language: "English", pages: 792}
+    variants:
+      - {sku: "BK-025", stock: 7, attributes: {}}
+  - slug: kestrel-chronicle
+    category: books
+    name: "Kestrel Chronicle"
+    description: "Chronicle by Celia Marrow."
+    price_cents: 41270
+    attributes: {author: "Celia Marrow", language: "German", pages: 672}
+    variants:
+      - {sku: "BK-026", stock: 26, attributes: {}}
+  - slug: pebble-almanac
+    category: books
+    name: "Pebble Almanac"
+    description: "Almanac by Celia Marrow."
+    price_cents: 21290
+    attributes: {author: "Celia Marrow", language: "German", pages: 496}
+    variants:
+      - {sku: "BK-027", stock: 12, attributes: {}}
+  - slug: yarrow-almanac
+    category: books
+    name: "Yarrow Almanac"
+    description: "Almanac by Jonas Pell."
+    price_cents: 158440
+    attributes: {author: "Jonas Pell", language: "German", pages: 296}
+    variants:
+      - {sku: "BK-028", stock: 16, attributes: {}}
+  - slug: tundra-chronicle
+    category: books
+    name: "Tundra Chronicle"
+    description: "Chronicle by Elin Sorvik."
+    price_cents: 158930
+    attributes: {author: "Elin Sorvik", language: "English", pages: 544}
+    variants:
+      - {sku: "BK-029", stock: 26, attributes: {}}
+  - slug: willow-handbook
+    category: books
+    name: "Willow Handbook"
+    description: "Handbook by Femi Adelbrook."
+    price_cents: 29500
+    attributes: {author: "Femi Adelbrook", language: "French", pages: 744}
+    variants:
+      - {sku: "BK-030", stock: 31, attributes: {}}
+  - slug: fjord-chronicle
+    category: books
+    name: "Fjord Chronicle"
+    description: "Chronicle by Hugo Varela."
+    price_cents: 113240
+    attributes: {author: "Hugo Varela", language: "English", pages: 704}
+    variants:
+      - {sku: "BK-031", stock: 12, attributes: {}}
+  - slug: harbor-stories
+    category: books
+    name: "Harbor Stories"
+    description: "Stories by Bram Ostwick."
+    price_cents: 22320
+    attributes: {author: "Bram Ostwick", language: "German", pages: 592}
+    variants:
+      - {sku: "BK-032", stock: 11, attributes: {}}
+  - slug: amber-chronicle
+    category: books
+    name: "Amber Chronicle"
+    description: "Chronicle by Dario Penhale."
+    price_cents: 135000
+    attributes: {author: "Dario Penhale", language: "German", pages: 632}
+    variants:
+      - {sku: "BK-033", stock: 13, attributes: {}}
+  - slug: zephyr-stories
+    category: books
+    name: "Zephyr Stories"
+    description: "Stories by Ines Carrow."
+    price_cents: 49900
+    attributes: {author: "Ines Carrow", language: "Latvian", pages: 208}
+    variants:
+      - {sku: "BK-034", stock: 36, attributes: {}}
+  - slug: zephyr-handbook
+    category: books
+    name: "Zephyr Handbook"
+    description: "Handbook by Celia Marrow."
+    price_cents: 7090
+    attributes: {author: "Celia Marrow", language: "German", pages: 568}
+    variants:
+      - {sku: "BK-035", stock: 5, attributes: {}}
+  - slug: juniper-handbook
+    category: books
+    name: "Juniper Handbook"
+    description: "Handbook by Ada Verrill."
+    price_cents: 96800
+    attributes: {author: "Ada Verrill", language: "French", pages: 728}
+    variants:
+      - {sku: "BK-036", stock: 14, attributes: {}}
+  - slug: willow-almanac
+    category: books
+    name: "Willow Almanac"
+    description: "Almanac by Hugo Varela."
+    price_cents: 140460
+    attributes: {author: "Hugo Varela", language: "English", pages: 440}
+    variants:
+      - {sku: "BK-037", stock: 20, attributes: {}}
+  - slug: ember-chronicle
+    category: books
+    name: "Ember Chronicle"
+    description: "Chronicle by Femi Adelbrook."
+    price_cents: 136550
+    attributes: {author: "Femi Adelbrook", language: "German", pages: 176}
+    variants:
+      - {sku: "BK-038", stock: 38, attributes: {}}
+  - slug: onyx-chronicle
+    category: books
+    name: "Onyx Chronicle"
+    description: "Chronicle by Bram Ostwick."
+    price_cents: 39460
+    attributes: {author: "Bram Ostwick", language: "French", pages: 304}
+    variants:
+      - {sku: "BK-039", stock: 4, attributes: {}}
+  - slug: juniper-almanac
+    category: books
+    name: "Juniper Almanac"
+    description: "Almanac by Greta Lindqvist."
+    price_cents: 14980
+    attributes: {author: "Greta Lindqvist", language: "German", pages: 592}
+    variants:
+      - {sku: "BK-040", stock: 20, attributes: {}}
+  - slug: garnet-atlas
+    category: books
+    name: "Garnet Atlas"
+    description: "Atlas by Ada Verrill."
+    price_cents: 198740
+    attributes: {author: "Ada Verrill", language: "Latvian", pages: 168}
+    variants:
+      - {sku: "BK-041", stock: 12, attributes: {}}
+  - slug: indigo-almanac
+    category: books
+    name: "Indigo Almanac"
+    description: "Almanac by Greta Lindqvist."
+    price_cents: 15220
+    attributes: {author: "Greta Lindqvist", language: "Latvian", pages: 576}
+    variants:
+      - {sku: "BK-042", stock: 4, attributes: {}}
+  - slug: umber-atlas
+    category: books
+    name: "Umber Atlas"
+    description: "Atlas by Dario Penhale."
+    price_cents: 124290
+    attributes: {author: "Dario Penhale", language: "Latvian", pages: 400}
+    variants:
+      - {sku: "BK-043", stock: 1, attributes: {}}
+  - slug: willow-atlas
+    category: books
+    name: "Willow Atlas"
+    description: "Atlas by Hugo Varela."
+    price_cents: 192640
+    attributes: {author: "Hugo Varela", language: "Latvian", pages: 544}
+    variants:
+      - {sku: "BK-044", stock: 11, attributes: {}}
+  - slug: kestrel-handbook
+    category: books
+    name: "Kestrel Handbook"
+    description: "Handbook by Ada Verrill."
+    price_cents: 108940
+    attributes: {author: "Ada Verrill", language: "French", pages: 464}
+    variants:
+      - {sku: "BK-045", stock: 23, attributes: {}}
+  - slug: quartz-chronicle
+    category: books
+    name: "Quartz Chronicle"
+    description: "Chronicle by Ines Carrow."
+    price_cents: 181000
+    attributes: {author: "Ines Carrow", language: "French", pages: 704}
+    variants:
+      - {sku: "BK-046", stock: 25, attributes: {}}
+  - slug: tundra-handbook
+    category: books
+    name: "Tundra Handbook"
+    description: "Handbook by Ada Verrill."
+    price_cents: 91940
+    attributes: {author: "Ada Verrill", language: "German", pages: 360}
+    variants:
+      - {sku: "BK-047", stock: 23, attributes: {}}
+  - slug: fjord-almanac
+    category: books
+    name: "Fjord Almanac"
+    description: "Almanac by Hugo Varela."
+    price_cents: 166110
+    attributes: {author: "Hugo Varela", language: "German", pages: 256}
+    variants:
+      - {sku: "BK-048", stock: 13, attributes: {}}
+  - slug: lumen-stories
+    category: books
+    name: "Lumen Stories"
+    description: "Stories by Celia Marrow."
+    price_cents: 77810
+    attributes: {author: "Celia Marrow", language: "Latvian", pages: 608}
+    variants:
+      - {sku: "BK-049", stock: 10, attributes: {}}
+  - slug: willow-chronicle
+    category: books
+    name: "Willow Chronicle"
+    description: "Chronicle by Celia Marrow."
+    price_cents: 12300
+    attributes: {author: "Celia Marrow", language: "English", pages: 712}
+    variants:
+      - {sku: "BK-050", stock: 10, attributes: {}}
+  - slug: lumen-sweater
+    category: clothing
+    name: "Lumen Sweater"
+    description: "Sweater by Osterly in cotton."
+    price_cents: 101970
+    attributes: {brand: "Osterly", material: "cotton"}
+    variants:
+      - {sku: "CL-001-XS", stock: 32, attributes: {size: "XS", color: "black"}}
+      - {sku: "CL-001-XL", stock: 2, attributes: {size: "XL", color: "green"}}
+  - slug: meadow-shirt
+    category: clothing
+    name: "Meadow Shirt"
+    description: "Shirt by Brindlow in cotton."
+    price_cents: 2870
+    attributes: {brand: "Brindlow", material: "cotton"}
+    variants:
+      - {sku: "CL-002-M", stock: 21, attributes: {size: "M", color: "blue"}}
+      - {sku: "CL-002-XL", stock: 30, attributes: {size: "XL", color: "grey"}}
+  - slug: ember-trousers
+    category: clothing
+    name: "Ember Trousers"
+    description: "Trousers by Mirelle in cotton."
+    price_cents: 25720
+    attributes: {brand: "Mirelle", material: "cotton"}
+    variants:
+      - {sku: "CL-003-XS", stock: 26, attributes: {size: "XS", color: "green"}}
+      - {sku: "CL-003-M", stock: 7, attributes: {size: "M", color: "blue"}}
+      - {sku: "CL-003-L", stock: 32, attributes: {size: "L", color: "blue"}}
+  - slug: birch-shirt
+    category: clothing
+    name: "Birch Shirt"
+    description: "Shirt by Tessaro in linen."
+    price_cents: 35920
+    attributes: {brand: "Tessaro", material: "linen"}
+    variants:
+      - {sku: "CL-004-S", stock: 23, attributes: {size: "S", color: "green"}}
+      - {sku: "CL-004-M", stock: 26, attributes: {size: "M", color: "blue"}}
+      - {sku: "CL-004-L", stock: 28, attributes: {size: "L", color: "blue"}}
+  - slug: velvet-shirt
+    category: clothing
+    name: "Velvet Shirt"
+    description: "Shirt by Quellby in fleece."
+    price_cents: 197030
+    attributes: {brand: "Quellby", material: "fleece"}
+    variants:
+      - {sku: "CL-005-XS", stock: 31, attributes: {size: "XS", color: "grey"}}
+      - {sku: "CL-005-M", stock: 2, attributes: {size: "M", color: "red"}}
+      - {sku: "CL-005-XL", stock: 9, attributes: {size: "XL", color: "red"}}
+  - slug: amber-shirt
+    category: clothing
+    name: "Amber Shirt"
+    description: "Shirt by Plimsen in cotton."
+    price_cents: 175990
+    attributes: {brand: "Plimsen", material: "cotton"}
+    variants:
+      - {sku: "CL-006-XS", stock: 39, attributes: {size: "XS", color: "blue"}}
+      - {sku: "CL-006-S", stock: 3, attributes: {size: "S", color: "black"}}
+      - {sku: "CL-006-XL", stock: 28, attributes: {size: "XL", color: "black"}}
+  - slug: kestrel-sweater
+    category: clothing
+    name: "Kestrel Sweater"
+    description: "Sweater by Brindlow in linen."
+    price_cents: 10780
+    attributes: {brand: "Brindlow", material: "linen"}
+    variants:
+      - {sku: "CL-007-XS", stock: 21, attributes: {size: "XS", color: "red"}}
+      - {sku: "CL-007-L", stock: 36, attributes: {size: "L", color: "black"}}
+      - {sku: "CL-007-XL", stock: 19, attributes: {size: "XL", color: "black"}}
+  - slug: lumen-shirt
+    category: clothing
+    name: "Lumen Shirt"
+    description: "Shirt by Osterly in fleece."
+    price_cents: 65170
+    attributes: {brand: "Osterly", material: "fleece"}
+    variants:
+      - {sku: "CL-008-S", stock: 9, attributes: {size: "S", color: "black"}}
+      - {sku: "CL-008-XL", stock: 37, attributes: {size: "XL", color: "green"}}
+  - slug: indigo-jacket
+    category: clothing
+    name: "Indigo Jacket"
+    description: "Jacket by Korvane in cotton."
+    price_cents: 134170
+    attributes: {brand: "Korvane", material: "cotton"}
+    variants:
+      - {sku: "CL-009-S", stock: 32, attributes: {size: "S", color: "blue"}}
+      - {sku: "CL-009-M", stock: 38, attributes: {size: "M", color: "grey"}}
+  - slug: kestrel-shirt
+    category: clothing
+    name: "Kestrel Shirt"
+    description: "Shirt by Mirelle in wool."
+    price_cents: 96050
+    attributes: {brand: "Mirelle", material: "wool"}
+    variants:
+      - {sku: "CL-010-XS", stock: 6, attributes: {size: "XS", color: "black"}}
+      - {sku: "CL-010-S", stock: 12, attributes: {size: "S", color: "blue"}}
+      - {sku: "CL-010-L", stock: 16, attributes: {size: "L", color: "blue"}}
+  - slug: amber-parka
+    category: clothing
+    name: "Amber Parka"
+    description: "Parka by Osterly in cotton."
+    price_cents: 86800
+    attributes: {brand: "Osterly", material: "cotton"}
+    variants:
+      - {sku: "CL-011-S", stock: 31, attributes: {size: "S", color: "grey"}}
+      - {sku: "CL-011-M", stock: 22, attributes: {size: "M", color: "black"}}
+      - {sku: "CL-011-L", stock: 25, attributes: {size: "L", color: "black"}}
+  - slug: saffron-jacket
+    category: clothing
+    name: "Saffron Jacket"
+    description: "Jacket by Brindlow in cotton."
+    price_cents: 51680
+    attributes: {brand: "Brindlow", material: "cotton"}
+    variants:
+      - {sku: "CL-012-S", stock: 34, attributes: {size: "S", color: "blue"}}
+      - {sku: "CL-012-L", stock: 0, attributes: {size: "L", color: "black"}}
+      - {sku: "CL-012-XL", stock: 29, attributes: {size: "XL", color: "black"}}
+  - slug: saffron-sweater
+    category: clothing
+    name: "Saffron Sweater"
+    description: "Sweater by Varnholt in cotton."
+    price_cents: 14400
+    attributes: {brand: "Varnholt", material: "cotton"}
+    variants:
+      - {sku: "CL-013-S", stock: 27, attributes: {size: "S", color: "black"}}
+      - {sku: "CL-013-M", stock: 4, attributes: {size: "M", color: "red"}}
+      - {sku: "CL-013-L", stock: 38, attributes: {size: "L", color: "red"}}
+  - slug: birch-sweater
+    category: clothing
+    name: "Birch Sweater"
+    description: "Sweater by Quellby in wool."
+    price_cents: 111850
+    attributes: {brand: "Quellby", material: "wool"}
+    variants:
+      - {sku: "CL-014-XS", stock: 5, attributes: {size: "XS", color: "red"}}
+      - {sku: "CL-014-M", stock: 16, attributes: {size: "M", color: "grey"}}
+      - {sku: "CL-014-XL", stock: 13, attributes: {size: "XL", color: "grey"}}
+  - slug: garnet-jacket
+    category: clothing
+    name: "Garnet Jacket"
+    description: "Jacket by Mirelle in wool."
+    price_cents: 103330
+    attributes: {brand: "Mirelle", material: "wool"}
+    variants:
+      - {sku: "CL-015-S", stock: 23, attributes: {size: "S", color: "grey"}}
+      - {sku: "CL-015-L", stock: 12, attributes: {size: "L", color: "red"}}
+  - slug: yarrow-trousers
+    category: clothing
+    name: "Yarrow Trousers"
+    description: "Trousers by Tessaro in fleece."
+    price_cents: 118520
+    attributes: {brand: "Tessaro", material: "fleece"}
+    variants:
+      - {sku: "CL-016-XS", stock: 6, attributes: {size: "XS", color: "black"}}
+      - {sku: "CL-016-S", stock: 1, attributes: {size: "S", color: "green"}}
+      - {sku: "CL-016-L", stock: 9, attributes: {size: "L", color: "green"}}
+  - slug: birch-jacket
+    category: clothing
+    name: "Birch Jacket"
+    description: "Jacket by Varnholt in cotton."
+    price_cents: 45820
+    attributes: {brand: "Varnholt", material: "cotton"}
+    variants:
+      - {sku: "CL-017-XS", stock: 31, attributes: {size: "XS", color: "blue"}}
+      - {sku: "CL-017-S", stock: 27, attributes: {size: "S", color: "red"}}
+      - {sku: "CL-017-M", stock: 2, attributes: {size: "M", color: "red"}}
+  - slug: kestrel-jacket
+    category: clothing
+    name: "Kestrel Jacket"
+    description: "Jacket by Mirelle in fleece."
+    price_cents: 123950
+    attributes: {brand: "Mirelle", material: "fleece"}
+    variants:
+      - {sku: "CL-018-S", stock: 19, attributes: {size: "S", color: "black"}}
+      - {sku: "CL-018-M", stock: 26, attributes: {size: "M", color: "grey"}}
+  - slug: meadow-trousers
+    category: clothing
+    name: "Meadow Trousers"
+    description: "Trousers by Brindlow in cotton."
+    price_cents: 151360
+    attributes: {brand: "Brindlow", material: "cotton"}
+    variants:
+      - {sku: "CL-019-S", stock: 40, attributes: {size: "S", color: "green"}}
+      - {sku: "CL-019-L", stock: 23, attributes: {size: "L", color: "grey"}}
+  - slug: amber-trousers
+    category: clothing
+    name: "Amber Trousers"
+    description: "Trousers by Plimsen in fleece."
+    price_cents: 170910
+    attributes: {brand: "Plimsen", material: "fleece"}
+    variants:
+      - {sku: "CL-020-M", stock: 23, attributes: {size: "M", color: "grey"}}
+      - {sku: "CL-020-L", stock: 18, attributes: {size: "L", color: "blue"}}
+      - {sku: "CL-020-XL", stock: 18, attributes: {size: "XL", color: "blue"}}
+  - slug: fjord-trousers
+    category: clothing
+    name: "Fjord Trousers"
+    description: "Trousers by Korvane in fleece."
+    price_cents: 127040
+    attributes: {brand: "Korvane", material: "fleece"}
+    variants:
+      - {sku: "CL-021-M", stock: 0, attributes: {size: "M", color: "blue"}}
+      - {sku: "CL-021-L", stock: 8, attributes: {size: "L", color: "black"}}
+      - {sku: "CL-021-XL", stock: 40, attributes: {size: "XL", color: "black"}}
+  - slug: willow-jacket
+    category: clothing
+    name: "Willow Jacket"
+    description: "Jacket by Plimsen in cotton."
+    price_cents: 195680
+    attributes: {brand: "Plimsen", material: "cotton"}
+    variants:
+      - {sku: "CL-022-XS", stock: 22, attributes: {size: "XS", color: "blue"}}
+      - {sku: "CL-022-XL", stock: 23, attributes: {size: "XL", color: "grey"}}
+  - slug: cobalt-shirt
+    category: clothing
+    name: "Cobalt Shirt"
+    description: "Shirt by Korvane in fleece."
+    price_cents: 183750
+    attributes: {brand: "Korvane", material: "fleece"}
+    variants:
+      - {sku: "CL-023-XS", stock: 21, attributes: {size: "XS", color: "green"}}
+      - {sku: "CL-023-S", stock: 3, attributes: {size: "S", color: "grey"}}
+  - slug: juniper-parka
+    category: clothing
+    name: "Juniper Parka"
+    description: "Parka by Osterly in fleece."
+    price_cents: 34110
+    attributes: {brand: "Osterly", material: "fleece"}
+    variants:
+      - {sku: "CL-024-S", stock: 16, attributes: {size: "S", color: "red"}}
+      - {sku: "CL-024-M", stock: 21, attributes: {size: "M", color: "grey"}}
+      - {sku: "CL-024-XL", stock: 2, attributes: {size: "XL", color: "grey"}}
+  - slug: meadow-jacket
+    category: clothing
+    name: "Meadow Jacket"
+    description: "Jacket by Korvane in fleece."
+    price_cents: 166640
+    attributes: {brand: "Korvane", material: "fleece"}
+    variants:
+      - {sku: "CL-025-S", stock: 32, attributes: {size: "S", color: "blue"}}
+      - {sku: "CL-025-XL", stock: 21, attributes: {size: "XL", color: "grey"}}
+  - slug: ember-parka
+    category: clothing
+    name: "Ember Parka"
+    description: "Parka by Plimsen in linen."
+    price_cents: 89390
+    attributes: {brand: "Plimsen", material: "linen"}
+    variants:
+      - {sku: "CL-026-XS", stock: 3, attributes: {size: "XS", color: "black"}}
+      - {sku: "CL-026-S", stock: 29, attributes: {size: "S", color: "grey"}}
+  - slug: ember-sweater
+    category: clothing
+    name: "Ember Sweater"
+    description: "Sweater by Brindlow in fleece."
+    price_cents: 141790
+    attributes: {brand: "Brindlow", material: "fleece"}
+    variants:
+      - {sku: "CL-027-S", stock: 8, attributes: {size: "S", color: "blue"}}
+      - {sku: "CL-027-L", stock: 35, attributes: {size: "L", color: "black"}}
+      - {sku: "CL-027-XL", stock: 6, attributes: {size: "XL", color: "black"}}
+  - slug: indigo-shirt
+    category: clothing
+    name: "Indigo Shirt"
+    description: "Shirt by Tessaro in linen."
+    price_cents: 78360
+    attributes: {brand: "Tessaro", material: "linen"}
+    variants:
+      - {sku: "CL-028-S", stock: 33, attributes: {size: "S", color: "red"}}
+      - {sku: "CL-028-M", stock: 9, attributes: {size: "M", color: "green"}}
+      - {sku: "CL-028-L", stock: 36, attributes: {size: "L", color: "green"}}
+  - slug: pebble-parka
+    category: clothing
+    name: "Pebble Parka"
+    description: "Parka by Mirelle in wool."
+    price_cents: 99160
+    attributes: {brand: "Mirelle", material: "wool"}
+    variants:
+      - {sku: "CL-029-L", stock: 37, attributes: {size: "L", color: "blue"}}
+      - {sku: "CL-029-XL", stock: 39, attributes: {size: "XL", color: "grey"}}
+  - slug: cobalt-parka
+    category: clothing
+    name: "Cobalt Parka"
+    description: "Parka by Varnholt in cotton."
+    price_cents: 143840
+    attributes: {brand: "Varnholt", material: "cotton"}
+    variants:
+      - {sku: "CL-030-XS", stock: 17, attributes: {size: "XS", color: "blue"}}
+      - {sku: "CL-030-S", stock: 6, attributes: {size: "S", color: "red"}}
+      - {sku: "CL-030-XL", stock: 27, attributes: {size: "XL", color: "red"}}
+  - slug: indigo-parka
+    category: clothing
+    name: "Indigo Parka"
+    description: "Parka by Osterly in linen."
+    price_cents: 85110
+    attributes: {brand: "Osterly", material: "linen"}
+    variants:
+      - {sku: "CL-031-L", stock: 19, attributes: {size: "L", color: "red"}}
+      - {sku: "CL-031-XL", stock: 22, attributes: {size: "XL", color: "blue"}}
+  - slug: dune-jacket
+    category: clothing
+    name: "Dune Jacket"
+    description: "Jacket by Plimsen in fleece."
+    price_cents: 171260
+    attributes: {brand: "Plimsen", material: "fleece"}
+    variants:
+      - {sku: "CL-032-XS", stock: 20, attributes: {size: "XS", color: "blue"}}
+      - {sku: "CL-032-S", stock: 20, attributes: {size: "S", color: "black"}}
+      - {sku: "CL-032-M", stock: 39, attributes: {size: "M", color: "black"}}
+  - slug: pebble-sweater
+    category: clothing
+    name: "Pebble Sweater"
+    description: "Sweater by Tessaro in linen."
+    price_cents: 99780
+    attributes: {brand: "Tessaro", material: "linen"}
+    variants:
+      - {sku: "CL-033-S", stock: 5, attributes: {size: "S", color: "green"}}
+      - {sku: "CL-033-L", stock: 31, attributes: {size: "L", color: "grey"}}
+  - slug: willow-sweater
+    category: clothing
+    name: "Willow Sweater"
+    description: "Sweater by Quellby in wool."
+    price_cents: 180200
+    attributes: {brand: "Quellby", material: "wool"}
+    variants:
+      - {sku: "CL-034-XS", stock: 18, attributes: {size: "XS", color: "black"}}
+      - {sku: "CL-034-XL", stock: 4, attributes: {size: "XL", color: "blue"}}
+  - slug: harbor-shirt
+    category: clothing
+    name: "Harbor Shirt"
+    description: "Shirt by Tessaro in linen."
+    price_cents: 111550
+    attributes: {brand: "Tessaro", material: "linen"}
+    variants:
+      - {sku: "CL-035-S", stock: 11, attributes: {size: "S", color: "grey"}}
+      - {sku: "CL-035-M", stock: 15, attributes: {size: "M", color: "black"}}
+      - {sku: "CL-035-L", stock: 31, attributes: {size: "L", color: "black"}}
+  - slug: harbor-jacket
+    category: clothing
+    name: "Harbor Jacket"
+    description: "Jacket by Plimsen in wool."
+    price_cents: 4250
+    attributes: {brand: "Plimsen", material: "wool"}
+    variants:
+      - {sku: "CL-036-S", stock: 9, attributes: {size: "S", color: "red"}}
+      - {sku: "CL-036-L", stock: 25, attributes: {size: "L", color: "black"}}
+  - slug: lumen-parka
+    category: clothing
+    name: "Lumen Parka"
+    description: "Parka by Korvane in wool."
+    price_cents: 190540
+    attributes: {brand: "Korvane", material: "wool"}
+    variants:
+      - {sku: "CL-037-S", stock: 3, attributes: {size: "S", color: "blue"}}
+      - {sku: "CL-037-M", stock: 33, attributes: {size: "M", color: "green"}}
+  - slug: harbor-trousers
+    category: clothing
+    name: "Harbor Trousers"
+    description: "Trousers by Plimsen in wool."
+    price_cents: 103670
+    attributes: {brand: "Plimsen", material: "wool"}
+    variants:
+      - {sku: "CL-038-XS", stock: 17, attributes: {size: "XS", color: "blue"}}
+      - {sku: "CL-038-S", stock: 6, attributes: {size: "S", color: "black"}}
+      - {sku: "CL-038-L", stock: 8, attributes: {size: "L", color: "black"}}
+  - slug: zephyr-trousers
+    category: clothing
+    name: "Zephyr Trousers"
+    description: "Trousers by Osterly in wool."
+    price_cents: 7070
+    attributes: {brand: "Osterly", material: "wool"}
+    variants:
+      - {sku: "CL-039-S", stock: 12, attributes: {size: "S", color: "grey"}}
+      - {sku: "CL-039-L", stock: 0, attributes: {size: "L", color: "black"}}
+      - {sku: "CL-039-XL", stock: 23, attributes: {size: "XL", color: "black"}}
+  - slug: garnet-sweater
+    category: clothing
+    name: "Garnet Sweater"
+    description: "Sweater by Plimsen in fleece."
+    price_cents: 123870
+    attributes: {brand: "Plimsen", material: "fleece"}
+    variants:
+      - {sku: "CL-040-XS", stock: 6, attributes: {size: "XS", color: "grey"}}
+      - {sku: "CL-040-M", stock: 20, attributes: {size: "M", color: "red"}}
+  - slug: onyx-sweater
+    category: clothing
+    name: "Onyx Sweater"
+    description: "Sweater by Brindlow in cotton."
+    price_cents: 193570
+    attributes: {brand: "Brindlow", material: "cotton"}
+    variants:
+      - {sku: "CL-041-M", stock: 34, attributes: {size: "M", color: "red"}}
+      - {sku: "CL-041-L", stock: 34, attributes: {size: "L", color: "grey"}}
+      - {sku: "CL-041-XL", stock: 19, attributes: {size: "XL", color: "grey"}}
+  - slug: garnet-parka
+    category: clothing
+    name: "Garnet Parka"
+    description: "Parka by Brindlow in wool."
+    price_cents: 44160
+    attributes: {brand: "Brindlow", material: "wool"}
+    variants:
+      - {sku: "CL-042-S", stock: 19, attributes: {size: "S", color: "green"}}
+      - {sku: "CL-042-M", stock: 10, attributes: {size: "M", color: "blue"}}
+      - {sku: "CL-042-L", stock: 20, attributes: {size: "L", color: "blue"}}
+  - slug: velvet-jacket
+    category: clothing
+    name: "Velvet Jacket"
+    description: "Jacket by Varnholt in wool."
+    price_cents: 20180
+    attributes: {brand: "Varnholt", material: "wool"}
+    variants:
+      - {sku: "CL-043-XS", stock: 7, attributes: {size: "XS", color: "red"}}
+      - {sku: "CL-043-XL", stock: 36, attributes: {size: "XL", color: "blue"}}
+  - slug: indigo-trousers
+    category: clothing
+    name: "Indigo Trousers"
+    description: "Trousers by Korvane in wool."
+    price_cents: 109430
+    attributes: {brand: "Korvane", material: "wool"}
+    variants:
+      - {sku: "CL-044-M", stock: 5, attributes: {size: "M", color: "grey"}}
+      - {sku: "CL-044-L", stock: 29, attributes: {size: "L", color: "green"}}
+  - slug: quartz-jacket
+    category: clothing
+    name: "Quartz Jacket"
+    description: "Jacket by Brindlow in linen."
+    price_cents: 153280
+    attributes: {brand: "Brindlow", material: "linen"}
+    variants:
+      - {sku: "CL-045-S", stock: 32, attributes: {size: "S", color: "green"}}
+      - {sku: "CL-045-XL", stock: 36, attributes: {size: "XL", color: "grey"}}
+  - slug: saffron-parka
+    category: clothing
+    name: "Saffron Parka"
+    description: "Parka by Mirelle in linen."
+    price_cents: 116140
+    attributes: {brand: "Mirelle", material: "linen"}
+    variants:
+      - {sku: "CL-046-M", stock: 19, attributes: {size: "M", color: "green"}}
+      - {sku: "CL-046-L", stock: 17, attributes: {size: "L", color: "red"}}
+      - {sku: "CL-046-XL", stock: 11, attributes: {size: "XL", color: "red"}}
+  - slug: yarrow-sweater
+    category: clothing
+    name: "Yarrow Sweater"
+    description: "Sweater by Osterly in wool."
+    price_cents: 116030
+    attributes: {brand: "Osterly", material: "wool"}
+    variants:
+      - {sku: "CL-047-S", stock: 8, attributes: {size: "S", color: "green"}}
+      - {sku: "CL-047-M", stock: 30, attributes: {size: "M", color: "grey"}}
+      - {sku: "CL-047-XL", stock: 21, attributes: {size: "XL", color: "grey"}}
+  - slug: cobalt-sweater
+    category: clothing
+    name: "Cobalt Sweater"
+    description: "Sweater by Plimsen in fleece."
+    price_cents: 91890
+    attributes: {brand: "Plimsen", material: "fleece"}
+    variants:
+      - {sku: "CL-048-XS", stock: 3, attributes: {size: "XS", color: "red"}}
+      - {sku: "CL-048-L", stock: 15, attributes: {size: "L", color: "green"}}
+  - slug: zephyr-sweater
+    category: clothing
+    name: "Zephyr Sweater"
+    description: "Sweater by Tessaro in fleece."
+    price_cents: 160900
+    attributes: {brand: "Tessaro", material: "fleece"}
+    variants:
+      - {sku: "CL-049-XS", stock: 3, attributes: {size: "XS", color: "grey"}}
+      - {sku: "CL-049-M", stock: 35, attributes: {size: "M", color: "blue"}}
+  - slug: lumen-jacket
+    category: clothing
+    name: "Lumen Jacket"
+    description: "Jacket by Brindlow in cotton."
+    price_cents: 7760
+    attributes: {brand: "Brindlow", material: "cotton"}
+    variants:
+      - {sku: "CL-050-XS", stock: 32, attributes: {size: "XS", color: "green"}}
+      - {sku: "CL-050-M", stock: 23, attributes: {size: "M", color: "red"}}
+      - {sku: "CL-050-L", stock: 25, attributes: {size: "L", color: "red"}}
+  - slug: lumen-chair
+    category: home
+    name: "Lumen Chair"
+    description: "Chair made of glass."
+    price_cents: 193620
+    attributes: {material: "glass", dimensions: "10 x 65 x 70 cm"}
+    variants:
+      - {sku: "HM-001", stock: 0, attributes: {}}
+  - slug: juniper-kettle
+    category: home
+    name: "Juniper Kettle"
+    description: "Kettle made of steel."
+    price_cents: 20340
+    attributes: {material: "steel", dimensions: "85 x 50 x 30 cm"}
+    variants:
+      - {sku: "HM-002", stock: 24, attributes: {}}
+  - slug: yarrow-chair
+    category: home
+    name: "Yarrow Chair"
+    description: "Chair made of wool."
+    price_cents: 7460
+    attributes: {material: "wool", dimensions: "110 x 75 x 100 cm"}
+    variants:
+      - {sku: "HM-003", stock: 40, attributes: {}}
+  - slug: quartz-shelf
+    category: home
+    name: "Quartz Shelf"
+    description: "Shelf made of glass."
+    price_cents: 121460
+    attributes: {material: "glass", dimensions: "55 x 25 x 110 cm"}
+    variants:
+      - {sku: "HM-004", stock: 5, attributes: {}}
+  - slug: russet-kettle
+    category: home
+    name: "Russet Kettle"
+    description: "Kettle made of glass."
+    price_cents: 82780
+    attributes: {material: "glass", dimensions: "60 x 20 x 10 cm"}
+    variants:
+      - {sku: "HM-005", stock: 20, attributes: {}}
+  - slug: willow-kettle
+    category: home
+    name: "Willow Kettle"
+    description: "Kettle made of glass."
+    price_cents: 150020
+    attributes: {material: "glass", dimensions: "110 x 25 x 115 cm"}
+    variants:
+      - {sku: "HM-006", stock: 21, attributes: {}}
+  - slug: cobalt-shelf
+    category: home
+    name: "Cobalt Shelf"
+    description: "Shelf made of wool."
+    price_cents: 98350
+    attributes: {material: "wool", dimensions: "45 x 60 x 40 cm"}
+    variants:
+      - {sku: "HM-007", stock: 25, attributes: {}}
+  - slug: onyx-rug
+    category: home
+    name: "Onyx Rug"
+    description: "Rug made of oak."
+    price_cents: 194700
+    attributes: {material: "oak", dimensions: "110 x 90 x 10 cm"}
+    variants:
+      - {sku: "HM-008", stock: 32, attributes: {}}
+  - slug: meadow-shelf
+    category: home
+    name: "Meadow Shelf"
+    description: "Shelf made of wool."
+    price_cents: 197580
+    attributes: {material: "wool", dimensions: "20 x 35 x 45 cm"}
+    variants:
+      - {sku: "HM-009", stock: 30, attributes: {}}
+  - slug: dune-shelf
+    category: home
+    name: "Dune Shelf"
+    description: "Shelf made of ceramic."
+    price_cents: 105360
+    attributes: {material: "ceramic", dimensions: "65 x 80 x 115 cm"}
+    variants:
+      - {sku: "HM-010", stock: 33, attributes: {}}
+  - slug: indigo-chair
+    category: home
+    name: "Indigo Chair"
+    description: "Chair made of steel."
+    price_cents: 58630
+    attributes: {material: "steel", dimensions: "100 x 55 x 60 cm"}
+    variants:
+      - {sku: "HM-011", stock: 37, attributes: {}}
+  - slug: fjord-shelf
+    category: home
+    name: "Fjord Shelf"
+    description: "Shelf made of wool."
+    price_cents: 119760
+    attributes: {material: "wool", dimensions: "95 x 65 x 105 cm"}
+    variants:
+      - {sku: "HM-012", stock: 33, attributes: {}}
+  - slug: amber-lamp
+    category: home
+    name: "Amber Lamp"
+    description: "Lamp made of ceramic."
+    price_cents: 61200
+    attributes: {material: "ceramic", dimensions: "100 x 90 x 40 cm"}
+    variants:
+      - {sku: "HM-013", stock: 28, attributes: {}}
+  - slug: zephyr-shelf
+    category: home
+    name: "Zephyr Shelf"
+    description: "Shelf made of glass."
+    price_cents: 102950
+    attributes: {material: "glass", dimensions: "55 x 110 x 40 cm"}
+    variants:
+      - {sku: "HM-014", stock: 31, attributes: {}}
+  - slug: birch-shelf
+    category: home
+    name: "Birch Shelf"
+    description: "Shelf made of steel."
+    price_cents: 195670
+    attributes: {material: "steel", dimensions: "25 x 80 x 25 cm"}
+    variants:
+      - {sku: "HM-015", stock: 32, attributes: {}}
+  - slug: pebble-shelf
+    category: home
+    name: "Pebble Shelf"
+    description: "Shelf made of steel."
+    price_cents: 87050
+    attributes: {material: "steel", dimensions: "60 x 35 x 15 cm"}
+    variants:
+      - {sku: "HM-016", stock: 20, attributes: {}}
+  - slug: yarrow-rug
+    category: home
+    name: "Yarrow Rug"
+    description: "Rug made of steel."
+    price_cents: 98930
+    attributes: {material: "steel", dimensions: "70 x 115 x 15 cm"}
+    variants:
+      - {sku: "HM-017", stock: 15, attributes: {}}
+  - slug: dune-kettle
+    category: home
+    name: "Dune Kettle"
+    description: "Kettle made of ceramic."
+    price_cents: 124080
+    attributes: {material: "ceramic", dimensions: "70 x 45 x 35 cm"}
+    variants:
+      - {sku: "HM-018", stock: 18, attributes: {}}
+  - slug: cobalt-lamp
+    category: home
+    name: "Cobalt Lamp"
+    description: "Lamp made of ceramic."
+    price_cents: 34860
+    attributes: {material: "ceramic", dimensions: "50 x 15 x 60 cm"}
+    variants:
+      - {sku: "HM-019", stock: 7, attributes: {}}
+  - slug: fjord-chair
+    category: home
+    name: "Fjord Chair"
+    description: "Chair made of steel."
+    price_cents: 9320
+    attributes: {material: "steel", dimensions: "55 x 80 x 35 cm"}
+    variants:
+      - {sku: "HM-020", stock: 36, attributes: {}}
+  - slug: willow-rug
+    category: home
+    name: "Willow Rug"
+    description: "Rug made of steel."
+    price_cents: 187030
+    attributes: {material: "steel", dimensions: "85 x 40 x 40 cm"}
+    variants:
+      - {sku: "HM-021", stock: 23, attributes: {}}
+  - slug: lumen-lamp
+    category: home
+    name: "Lumen Lamp"
+    description: "Lamp made of steel."
+    price_cents: 43560
+    attributes: {material: "steel", dimensions: "115 x 90 x 70 cm"}
+    variants:
+      - {sku: "HM-022", stock: 38, attributes: {}}
+  - slug: harbor-chair
+    category: home
+    name: "Harbor Chair"
+    description: "Chair made of wool."
+    price_cents: 102080
+    attributes: {material: "wool", dimensions: "35 x 110 x 55 cm"}
+    variants:
+      - {sku: "HM-023", stock: 28, attributes: {}}
+  - slug: fjord-lamp
+    category: home
+    name: "Fjord Lamp"
+    description: "Lamp made of oak."
+    price_cents: 164340
+    attributes: {material: "oak", dimensions: "20 x 95 x 80 cm"}
+    variants:
+      - {sku: "HM-024", stock: 31, attributes: {}}
+  - slug: amber-shelf
+    category: home
+    name: "Amber Shelf"
+    description: "Shelf made of wool."
+    price_cents: 73420
+    attributes: {material: "wool", dimensions: "35 x 50 x 90 cm"}
+    variants:
+      - {sku: "HM-025", stock: 26, attributes: {}}
+  - slug: umber-lamp
+    category: home
+    name: "Umber Lamp"
+    description: "Lamp made of steel."
+    price_cents: 88760
+    attributes: {material: "steel", dimensions: "70 x 90 x 85 cm"}
+    variants:
+      - {sku: "HM-026", stock: 22, attributes: {}}
+  - slug: nimbus-shelf
+    category: home
+    name: "Nimbus Shelf"
+    description: "Shelf made of wool."
+    price_cents: 78710
+    attributes: {material: "wool", dimensions: "85 x 35 x 25 cm"}
+    variants:
+      - {sku: "HM-027", stock: 26, attributes: {}}
+  - slug: saffron-shelf
+    category: home
+    name: "Saffron Shelf"
+    description: "Shelf made of steel."
+    price_cents: 107900
+    attributes: {material: "steel", dimensions: "100 x 60 x 25 cm"}
+    variants:
+      - {sku: "HM-028", stock: 22, attributes: {}}
+  - slug: indigo-lamp
+    category: home
+    name: "Indigo Lamp"
+    description: "Lamp made of ceramic."
+    price_cents: 61900
+    attributes: {material: "ceramic", dimensions: "85 x 110 x 95 cm"}
+    variants:
+      - {sku: "HM-029", stock: 9, attributes: {}}
+  - slug: tundra-shelf
+    category: home
+    name: "Tundra Shelf"
+    description: "Shelf made of ceramic."
+    price_cents: 143110
+    attributes: {material: "ceramic", dimensions: "85 x 15 x 100 cm"}
+    variants:
+      - {sku: "HM-030", stock: 22, attributes: {}}
+  - slug: zephyr-rug
+    category: home
+    name: "Zephyr Rug"
+    description: "Rug made of wool."
+    price_cents: 32290
+    attributes: {material: "wool", dimensions: "20 x 95 x 100 cm"}
+    variants:
+      - {sku: "HM-031", stock: 19, attributes: {}}
+  - slug: juniper-chair
+    category: home
+    name: "Juniper Chair"
+    description: "Chair made of wool."
+    price_cents: 33870
+    attributes: {material: "wool", dimensions: "60 x 75 x 110 cm"}
+    variants:
+      - {sku: "HM-032", stock: 18, attributes: {}}
+  - slug: saffron-kettle
+    category: home
+    name: "Saffron Kettle"
+    description: "Kettle made of glass."
+    price_cents: 197340
+    attributes: {material: "glass", dimensions: "115 x 95 x 65 cm"}
+    variants:
+      - {sku: "HM-033", stock: 27, attributes: {}}
+  - slug: fjord-kettle
+    category: home
+    name: "Fjord Kettle"
+    description: "Kettle made of ceramic."
+    price_cents: 106000
+    attributes: {material: "ceramic", dimensions: "100 x 35 x 45 cm"}
+    variants:
+      - {sku: "HM-034", stock: 18, attributes: {}}
+  - slug: saffron-rug
+    category: home
+    name: "Saffron Rug"
+    description: "Rug made of wool."
+    price_cents: 109860
+    attributes: {material: "wool", dimensions: "70 x 25 x 60 cm"}
+    variants:
+      - {sku: "HM-035", stock: 35, attributes: {}}
+  - slug: indigo-shelf
+    category: home
+    name: "Indigo Shelf"
+    description: "Shelf made of ceramic."
+    price_cents: 74050
+    attributes: {material: "ceramic", dimensions: "85 x 35 x 95 cm"}
+    variants:
+      - {sku: "HM-036", stock: 25, attributes: {}}
+  - slug: zephyr-lamp
+    category: home
+    name: "Zephyr Lamp"
+    description: "Lamp made of steel."
+    price_cents: 144160
+    attributes: {material: "steel", dimensions: "75 x 95 x 100 cm"}
+    variants:
+      - {sku: "HM-037", stock: 23, attributes: {}}
+  - slug: yarrow-kettle
+    category: home
+    name: "Yarrow Kettle"
+    description: "Kettle made of oak."
+    price_cents: 55970
+    attributes: {material: "oak", dimensions: "105 x 85 x 40 cm"}
+    variants:
+      - {sku: "HM-038", stock: 10, attributes: {}}
+  - slug: dune-lamp
+    category: home
+    name: "Dune Lamp"
+    description: "Lamp made of oak."
+    price_cents: 26690
+    attributes: {material: "oak", dimensions: "25 x 95 x 95 cm"}
+    variants:
+      - {sku: "HM-039", stock: 7, attributes: {}}
+  - slug: nimbus-lamp
+    category: home
+    name: "Nimbus Lamp"
+    description: "Lamp made of wool."
+    price_cents: 110830
+    attributes: {material: "wool", dimensions: "90 x 60 x 70 cm"}
+    variants:
+      - {sku: "HM-040", stock: 17, attributes: {}}
+  - slug: juniper-shelf
+    category: home
+    name: "Juniper Shelf"
+    description: "Shelf made of glass."
+    price_cents: 71940
+    attributes: {material: "glass", dimensions: "50 x 115 x 60 cm"}
+    variants:
+      - {sku: "HM-041", stock: 14, attributes: {}}
+  - slug: willow-shelf
+    category: home
+    name: "Willow Shelf"
+    description: "Shelf made of oak."
+    price_cents: 186750
+    attributes: {material: "oak", dimensions: "40 x 25 x 85 cm"}
+    variants:
+      - {sku: "HM-042", stock: 23, attributes: {}}
+  - slug: meadow-lamp
+    category: home
+    name: "Meadow Lamp"
+    description: "Lamp made of steel."
+    price_cents: 148310
+    attributes: {material: "steel", dimensions: "50 x 65 x 115 cm"}
+    variants:
+      - {sku: "HM-043", stock: 11, attributes: {}}
+  - slug: velvet-kettle
+    category: home
+    name: "Velvet Kettle"
+    description: "Kettle made of wool."
+    price_cents: 89170
+    attributes: {material: "wool", dimensions: "90 x 40 x 115 cm"}
+    variants:
+      - {sku: "HM-044", stock: 14, attributes: {}}
+  - slug: harbor-rug
+    category: home
+    name: "Harbor Rug"
+    description: "Rug made of ceramic."
+    price_cents: 74230
+    attributes: {material: "ceramic", dimensions: "65 x 60 x 25 cm"}
+    variants:
+      - {sku: "HM-045", stock: 6, attributes: {}}
+  - slug: umber-kettle
+    category: home
+    name: "Umber Kettle"
+    description: "Kettle made of oak."
+    price_cents: 40120
+    attributes: {material: "oak", dimensions: "45 x 80 x 60 cm"}
+    variants:
+      - {sku: "HM-046", stock: 7, attributes: {}}
+  - slug: onyx-lamp
+    category: home
+    name: "Onyx Lamp"
+    description: "Lamp made of steel."
+    price_cents: 11610
+    attributes: {material: "steel", dimensions: "35 x 15 x 115 cm"}
+    variants:
+      - {sku: "HM-047", stock: 31, attributes: {}}
+  - slug: ember-rug
+    category: home
+    name: "Ember Rug"
+    description: "Rug made of wool."
+    price_cents: 174040
+    attributes: {material: "wool", dimensions: "30 x 65 x 80 cm"}
+    variants:
+      - {sku: "HM-048", stock: 27, attributes: {}}
+  - slug: russet-chair
+    category: home
+    name: "Russet Chair"
+    description: "Chair made of glass."
+    price_cents: 63020
+    attributes: {material: "glass", dimensions: "50 x 55 x 95 cm"}
+    variants:
+      - {sku: "HM-049", stock: 17, attributes: {}}
+  - slug: ember-kettle
+    category: home
+    name: "Ember Kettle"
+    description: "Kettle made of steel."
+    price_cents: 103760
+    attributes: {material: "steel", dimensions: "15 x 15 x 35 cm"}
+    variants:
+      - {sku: "HM-050", stock: 27, attributes: {}}

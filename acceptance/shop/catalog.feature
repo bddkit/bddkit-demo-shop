@@ -1,0 +1,81 @@
+Feature: Catalog
+
+  A guest browses the catalog without an account.
+
+  Scenario: The categories
+    When I open the list of categories
+    Then the catalog has the categories Electronics, Books, Clothing and Home
+
+  Scenario: The whole catalog comes a page at a time
+    When I browse the whole catalog
+    Then 200 products are found
+    And the page shows 20 products
+    And the first product is "Amber Chronicle"
+
+  Scenario: By category
+    When I browse the category "books"
+    Then 50 products are found
+    And the page shows 20 products
+    And every product is in the category "books"
+
+  Scenario: By name, in any letter case
+    When I search the catalog for "LAMP"
+    Then 11 products are found
+    And "Amber Lamp" is among the products
+    And "Amber Laptop" is not among the products
+
+  Scenario: By price range
+    When I look for products priced from 50000 to 55000 cents
+    Then 4 products are found
+    And every product costs from 50000 to 55000 cents
+    And "Yarrow Laptop" is among the products
+
+  Scenario: Books by language
+    When I look for books in the language "Latvian"
+    Then 12 products are found
+    And "Garnet Atlas" is among the products
+    And "Amber Chronicle" is not among the products
+
+  Scenario: Clothing by size
+    When I look for clothing in size "XS"
+    Then 21 products are found
+    And "Amber Shirt" is among the products
+    And "Amber Parka" is not among the products
+
+  Scenario: Size and color belong to the same variant
+    When I look for clothing in size "XS" and color "red"
+    Then 4 products are found
+    And "Velvet Jacket" is among the products
+    And "Velvet Shirt" is not among the products
+
+  Scenario: Cheapest first
+    When I sort the catalog by "price"
+    Then the first product is "Meadow Shirt"
+
+  Scenario: Most expensive first
+    When I sort the catalog by "-price"
+    Then the first product is "Dune Handbook"
+
+  Scenario: By name
+    When I sort the catalog by "name"
+    Then the first product is "Amber Chronicle"
+
+  Scenario: Paging
+    When I open page 2 of the category "books" with 10 products per page
+    Then 50 products are found
+    And the page shows 10 products
+    And the first product is "Garnet Stories"
+
+  Scenario: A page past the end is empty
+    When I open page 6 of the category "books" with 10 products per page
+    Then 50 products are found
+    And the page shows 0 products
+
+  Scenario: A product with its variants
+    When I open the product "amber-shirt"
+    Then I see "Amber Shirt" priced at 175990 cents
+    And it is offered in size "XS" and color "blue"
+
+  Scenario: An unknown product
+    When I open the product "no-such-thing"
+    Then there is no such product
