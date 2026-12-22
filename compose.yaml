@@ -85,6 +85,8 @@ services:
       SMTP_URL: smtp://mailpit:1025
       SHOP_CODE_TTL_SECS: "900"
       SHOP_CODE_ATTEMPTS: "5"
+      SHOP_LOGIN_TTL_SECS: "60"
+      SHOP_SESSION_TTL_SECS: "1800"
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

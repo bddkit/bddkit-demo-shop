@@ -45,6 +45,10 @@ pub struct ServeConfig {
     pub code_ttl: Duration,
     /// How many times a confirmation code may be tried.
     pub code_attempts: i32,
+    /// How long a started SRP login waits for its proof.
+    pub login_ttl: Duration,
+    /// How long a session lives.
+    pub session_ttl: Duration,
 }
 
 impl ServeConfig {
@@ -76,11 +80,12 @@ impl ServeConfig {
                 "an smtp:// URL without credentials",
             ));
         }
-        let code_ttl = positive(env, "SHOP_CODE_TTL_SECS", "a number of seconds above 0")
-            .map(|secs| Duration::from_secs(secs.into()))?;
+        let code_ttl = seconds(env, "SHOP_CODE_TTL_SECS")?;
         let code_attempts = positive(env, "SHOP_CODE_ATTEMPTS", "a number above 0")?;
         let code_attempts = i32::try_from(code_attempts)
             .map_err(|_| ConfigError::Malformed("SHOP_CODE_ATTEMPTS", "a number above 0"))?;
+        let login_ttl = seconds(env, "SHOP_LOGIN_TTL_SECS")?;
+        let session_ttl = seconds(env, "SHOP_SESSION_TTL_SECS")?;
         Ok(Self {
             listen,
             database_url,
@@ -91,6 +96,8 @@ impl ServeConfig {
             smtp_url,
             code_ttl,
             code_attempts,
+            login_ttl,
+            session_ttl,
         })
     }
 }
@@ -110,6 +117,10 @@ fn required(env: Env, name: &'static str) -> Result<String, ConfigError> {
     env(name)
         .filter(|value| !value.is_empty())
         .ok_or(ConfigError::Missing(name))
+}
+
+fn seconds(env: Env, name: &'static str) -> Result<Duration, ConfigError> {
+    positive(env, name, "a number of seconds above 0").map(|secs| Duration::from_secs(secs.into()))
 }
 
 fn positive(env: Env, name: &'static str, expected: &'static str) -> Result<u32, ConfigError> {
@@ -137,7 +148,7 @@ fn url(
 mod tests {
     use super::*;
 
-    const GOOD: [(&str, &str); 9] = [
+    const GOOD: [(&str, &str); 11] = [
         ("SHOP_LISTEN_ADDR", "127.0.0.1:8080"),
         ("DATABASE_URL", "postgres://shop:hunter2@db/shop"),
         ("VAULT_ADDR", "http://vault:8200/"),
@@ -147,6 +158,8 @@ mod tests {
         ("SMTP_URL", "smtp://mailpit:1025"),
         ("SHOP_CODE_TTL_SECS", "900"),
         ("SHOP_CODE_ATTEMPTS", "5"),
+        ("SHOP_LOGIN_TTL_SECS", "60"),
+        ("SHOP_SESSION_TTL_SECS", "1800"),
     ];
 
     fn read_with(name: &str, value: Option<&str>) -> Result<ServeConfig, ConfigError> {
@@ -167,6 +180,8 @@ mod tests {
         assert_eq!(config.upstream_timeout, Duration::from_millis(1500));
         assert_eq!(config.code_ttl, Duration::from_secs(900));
         assert_eq!(config.code_attempts, 5);
+        assert_eq!(config.login_ttl, Duration::from_secs(60));
+        assert_eq!(config.session_ttl, Duration::from_secs(1800));
     }
 
     #[test]
@@ -199,6 +214,8 @@ mod tests {
             ("SHOP_CODE_TTL_SECS", "0"),
             ("SHOP_CODE_ATTEMPTS", "0"),
             ("SHOP_CODE_ATTEMPTS", "many"),
+            ("SHOP_LOGIN_TTL_SECS", "0"),
+            ("SHOP_SESSION_TTL_SECS", "30m"),
         ];
         for (name, value) in cases {
             let error = read_with(name, Some(value)).err().unwrap().to_string();
