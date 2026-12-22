@@ -17,6 +17,7 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::error::ApiError;
+use crate::login;
 
 const SENDER: &str = "Shop <shop@example.com>";
 
@@ -39,21 +40,20 @@ impl Registration {
                 && value.chars().count() <= max
                 && !value.chars().any(char::is_control)
         };
-        let hex = |value: &str, max: usize| {
-            (1..=max).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_hexdigit())
-        };
         if !text(&self.name, 200) {
             return Err(invalid("name is 1 to 200 characters"));
         }
         if !text(&self.phone, 32) {
             return Err(invalid("phone is 1 to 32 characters"));
         }
-        if !hex(&self.salt, 128) || !self.salt.len().is_multiple_of(2) {
+        if login::hex_bytes(&self.salt, 128).is_none() || !self.salt.len().is_multiple_of(2) {
             return Err(invalid("salt is up to 64 bytes as hex"));
         }
         // 1024 digits: the 4096-bit group.
-        if !hex(&self.verifier, 1024) {
-            return Err(invalid("verifier is a hex number of up to 4096 bits"));
+        if !login::hex_bytes(&self.verifier, 1024).is_some_and(|v| login::usable_verifier(&v)) {
+            return Err(invalid(
+                "verifier is a hex number of up to 4096 bits, not 0 modulo N",
+            ));
         }
         Some(&self.email)
             .filter(|email| text(email, 254))
@@ -75,7 +75,7 @@ pub struct Resend {
     email: String,
 }
 
-fn invalid(message: &str) -> ApiError {
+pub(crate) fn invalid(message: &str) -> ApiError {
     ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "invalid_request", message)
 }
 
@@ -87,7 +87,7 @@ fn wrong_code() -> ApiError {
     refused("code_invalid", "the code is wrong")
 }
 
-fn body<T>(json: Result<Json<T>, JsonRejection>) -> Result<T, ApiError> {
+pub(crate) fn body<T>(json: Result<Json<T>, JsonRejection>) -> Result<T, ApiError> {
     // The rejection quotes what it could not read.
     json.map(|Json(body)| body)
         .map_err(|_| invalid("the body is not the expected JSON object"))
@@ -244,7 +244,7 @@ fn statement(sql: &str, values: Vec<SqlValue>) -> Statement {
     Statement::from_sql_and_values(DbBackend::Postgres, sql, values)
 }
 
-fn column<T: sea_orm::TryGetable>(row: &QueryResult, name: &str) -> Result<T, ApiError> {
+pub(crate) fn column<T: sea_orm::TryGetable>(row: &QueryResult, name: &str) -> Result<T, ApiError> {
     row.try_get("", name).map_err(|error| {
         eprintln!("postgres: column {name}: {error}");
         ApiError::new(
@@ -256,7 +256,11 @@ fn column<T: sea_orm::TryGetable>(row: &QueryResult, name: &str) -> Result<T, Ap
 }
 
 impl AppState {
-    async fn one(&self, sql: &str, values: Vec<SqlValue>) -> Result<Option<QueryResult>, ApiError> {
+    pub(crate) async fn one(
+        &self,
+        sql: &str,
+        values: Vec<SqlValue>,
+    ) -> Result<Option<QueryResult>, ApiError> {
         self.query(self.db.query_one_raw(statement(sql, values)))
             .await
     }
