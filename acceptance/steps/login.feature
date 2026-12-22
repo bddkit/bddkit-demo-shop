@@ -4,7 +4,7 @@ Feature: Login steps
     Given I use "shop" api
 
   # SRP-6a: the password stays with the client, only the proof is sent.
-  @exports(login_id,login_A,login_M1,login_M2)
+  @exports(login_id,login_A,login_M1,login_M2,login_sessionKey)
   @imports(customer_email,customer_password)
   Scenario: the customer sends a login proof
     Given the request body is:
@@ -26,7 +26,7 @@ Feature: Login steps
     When I request "/api/v1/auth/srp/finish" using HTTP POST
 
   # `m2` is the shop's proof that it holds the verifier of this password.
-  @exports(login_id,login_A,login_M1)
+  @exports(login_id,login_A,login_M1,login_sessionKey,session_id)
   @imports(customer_email,customer_password)
   Scenario: the customer logs in
     Given the customer sends a login proof
@@ -35,6 +35,7 @@ Feature: Login steps
       """
       {"m2": "<<login_M2>>"}
       """
+    And extract "session_id" from JSON as "session_id"
 
   @imports(customer_email)
   Scenario: the customer logs in with a wrong password
