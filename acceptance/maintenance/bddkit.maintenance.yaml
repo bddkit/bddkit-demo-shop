@@ -1,0 +1,32 @@
+# Key rotation and a paused Vault, run after ../bddkit.yaml on the stand of
+# ../../compose.yaml: it changes the whole stand.
+paths: [.]
+templates: [../steps/]
+
+default_api: shop
+
+resources:
+  api:
+    shop:
+      base_url: http://127.0.0.1:8080
+      default_headers:
+        Content-Type: application/json
+    mailpit:
+      base_url: http://127.0.0.1:8025
+  srp:
+    shop:
+      variant: rfc5054
+  db:
+    shop:
+      dsn: postgres://shop:shop@127.0.0.1:5432/shop
+  vault:
+    root:
+      address: http://127.0.0.1:8200
+      method: token
+      token: dev-only-token
+  # `docker compose`, from the root of the repository.
+  exec:
+    host:
+      cwd: ${BDDKIT_CONFIG_DIR}/../..
+      # Time for the unpause of a stopped guard process.
+      stop_grace_secs: 20

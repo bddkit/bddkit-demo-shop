@@ -5,6 +5,7 @@ mod entity;
 mod error;
 mod health;
 mod login;
+pub mod pii;
 pub mod seed;
 mod sessions;
 pub mod vault;

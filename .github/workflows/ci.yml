@@ -53,6 +53,17 @@ jobs:
       - name: bddkit run
         run: bddkit run --config acceptance/bddkit.yaml
 
+      # After the main run: it rotates the key and pauses Vault for the whole stand.
+      - name: bddkit doctor (maintenance)
+        run: |
+          bddkit doctor --config acceptance/maintenance/bddkit.maintenance.yaml --live | tee doctor.txt
+          grep -qx 'no problems found' doctor.txt
+      - name: bddkit run (maintenance)
+        run: bddkit run --config acceptance/maintenance/bddkit.maintenance.yaml
+      # Again on the same stand: the run must be repeatable.
+      - name: bddkit run (maintenance, again)
+        run: bddkit run --config acceptance/maintenance/bddkit.maintenance.yaml
+
       - name: Collect the stand's logs
         if: failure()
         run: |

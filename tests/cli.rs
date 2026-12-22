@@ -18,6 +18,7 @@ fn a_command_stops_on_a_missing_variable_and_names_it() {
         (&["serve"][..], "SHOP_LISTEN_ADDR"),
         (&["migrate"][..], "DATABASE_URL"),
         (&["migrate", "--seed"][..], "DATABASE_URL"),
+        (&["pii", "rewrap"][..], "DATABASE_URL"),
     ] {
         let (code, stderr) = shop(args);
         assert_eq!(code, Some(1), "{stderr}");
@@ -27,7 +28,9 @@ fn a_command_stops_on_a_missing_variable_and_names_it() {
 
 #[test]
 fn an_unknown_command_prints_usage() {
-    let (code, stderr) = shop(&["seed"]);
-    assert_eq!(code, Some(2));
-    assert!(stderr.starts_with("usage:"), "{stderr}");
+    for args in [&["seed"][..], &["pii"]] {
+        let (code, stderr) = shop(args);
+        assert_eq!(code, Some(2));
+        assert!(stderr.starts_with("usage:"), "{stderr}");
+    }
 }
