@@ -17,7 +17,10 @@ use axum::http::StatusCode;
 use axum::routing::{get, post};
 use lettre::{AsyncSmtpTransport, Tokio1Executor};
 use reqwest::Url;
-use sea_orm::{ConnectOptions, Database, DatabaseConnection, DbErr};
+use sea_orm::{
+    ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, DbErr, QueryResult,
+    Statement, Value as SqlValue,
+};
 
 use crate::config::ServeConfig;
 use crate::error::ApiError;
@@ -102,19 +105,48 @@ impl AppState {
     /// One call to Postgres, within the upstream timeout. The cause of a
     /// failure goes to the log, not to the caller.
     async fn query<T>(&self, call: impl Future<Output = Result<T, DbErr>>) -> Result<T, ApiError> {
-        let (status, cause) = match tokio::time::timeout(self.upstream_timeout, call).await {
+        let (up, cause) = match tokio::time::timeout(self.upstream_timeout, call).await {
             Ok(Ok(value)) => return Ok(value),
             Ok(Err(error @ (DbErr::Conn(_) | DbErr::ConnectionAcquire(_)))) => {
-                (StatusCode::SERVICE_UNAVAILABLE, error.to_string())
+                (false, error.to_string())
             }
-            Ok(Err(error)) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
-            Err(_) => (StatusCode::SERVICE_UNAVAILABLE, "timed out".to_owned()),
+            Ok(Err(error)) => (true, error.to_string()),
+            Err(_) => (false, "timed out".to_owned()),
         };
         eprintln!("postgres: {cause}");
-        Err(if status == StatusCode::SERVICE_UNAVAILABLE {
-            ApiError::new(status, "unavailable", "the database is unavailable")
+        Err(if up {
+            ApiError::internal()
         } else {
-            ApiError::new(status, "internal", "the request failed")
+            ApiError::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "unavailable",
+                "the database is unavailable",
+            )
         })
     }
+
+    pub(crate) async fn one(
+        &self,
+        sql: &str,
+        values: Vec<SqlValue>,
+    ) -> Result<Option<QueryResult>, ApiError> {
+        self.query(self.db.query_one_raw(statement(sql, values)))
+            .await
+    }
+}
+
+fn statement(sql: &str, values: Vec<SqlValue>) -> Statement {
+    Statement::from_sql_and_values(DbBackend::Postgres, sql, values)
+}
+
+pub(crate) fn column<T: sea_orm::TryGetable>(row: &QueryResult, name: &str) -> Result<T, ApiError> {
+    row.try_get("", name).map_err(|error| {
+        eprintln!("postgres: column {name}: {error}");
+        ApiError::internal()
+    })
+}
+
+/// Bytes as lowercase hex, two digits each.
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }

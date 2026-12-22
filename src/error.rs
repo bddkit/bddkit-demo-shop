@@ -19,6 +19,15 @@ impl ApiError {
             message: message.into(),
         }
     }
+
+    /// The 500 of a fault of the shop; the caller logs the cause.
+    pub fn internal() -> Self {
+        Self::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            "the request failed",
+        )
+    }
 }
 
 impl IntoResponse for ApiError {

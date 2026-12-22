@@ -17,9 +17,9 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use tokio::time::Instant;
 
-use crate::AppState;
-use crate::customers::{body, column, invalid};
+use crate::customers::{body, invalid};
 use crate::error::ApiError;
+use crate::{AppState, column, hex};
 
 /// Bytes of `N`, the most a number of the group takes.
 const GROUP_BYTES: usize = 512;
@@ -81,10 +81,6 @@ fn invalid_credentials() -> ApiError {
     )
 }
 
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
 pub async fn start(
     State(state): State<AppState>,
     json: Result<Json<Start>, JsonRejection>,
@@ -110,11 +106,7 @@ pub async fn start(
     let (Some(salt_bytes), Some(verifier)) = (hex_bytes(&salt, 128), hex_bytes(&verifier, 1024))
     else {
         eprintln!("srp: customer {id}: the stored salt or verifier cannot be read");
-        return Err(ApiError::new(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "internal",
-            "the request failed",
-        ));
+        return Err(ApiError::internal());
     };
     // ponytail: about 3 ms here and 8 ms in `finish` on an async worker, in a
     // release build; `spawn_blocking` if the rate of logins ever matters.
@@ -174,11 +166,7 @@ pub async fn finish(
     let expires = (now - time::Duration::nanoseconds(now.nanosecond().into())) + state.session_ttl;
     let expires_at = expires.format(&Rfc3339).map_err(|error| {
         eprintln!("srp: the end of a session cannot be written: {error}");
-        ApiError::new(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "internal",
-            "the request failed",
-        )
+        ApiError::internal()
     })?;
     Ok(Json(json!({
         "m2": hex(&m2),
