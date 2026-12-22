@@ -1,7 +1,9 @@
 # The stand of ../compose.yaml. The addresses and credentials are the fixed
 # ones of that local stand.
-paths: [shop/]
+paths: [shop/, internals/]
 templates: [steps/]
+
+default_vault: root
 
 resources:
   api:
@@ -15,3 +17,9 @@ resources:
       address: http://127.0.0.1:8200
       method: token
       token: dev-only-token
+    # The shop's own AppRole, to check what its policy allows.
+    shop:
+      address: http://127.0.0.1:8200
+      method: approle
+      role_id: shop-dev-role-id
+      secret_id: shop-dev-secret-id

@@ -31,7 +31,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny@0.22.3
@@ -40,6 +39,8 @@ jobs:
 
       - name: Start the stand
         run: docker compose up --wait --wait-timeout 180
+      # After the stand: the Vault tests need it, set up by `vault-init`.
+      - run: cargo test --workspace --locked
       - name: Install bddkit and its plugins
         run: |
           acceptance/install-bddkit.sh

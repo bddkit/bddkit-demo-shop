@@ -2,5 +2,6 @@
 .github
 target
 acceptance
+vault
 compose.yaml
 deny.toml
