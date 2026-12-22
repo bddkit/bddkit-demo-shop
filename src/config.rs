@@ -30,6 +30,42 @@ impl std::error::Error for ConfigError {}
 /// Reads one variable, `std::env::var(name).ok()` outside tests.
 pub type Env<'a> = &'a dyn Fn(&str) -> Option<String>;
 
+/// What `pii rewrap` needs; `serve` needs it too.
+pub struct RewrapConfig {
+    pub database_url: String,
+    /// Without a trailing slash.
+    pub vault_addr: String,
+    pub vault_role_id: String,
+    pub vault_secret_id: String,
+    /// Limit on one call to Postgres or Vault.
+    pub upstream_timeout: Duration,
+}
+
+impl RewrapConfig {
+    pub fn read(env: Env) -> Result<Self, ConfigError> {
+        let database_url = database_url(env)?;
+        // ponytail: plain HTTP only; add reqwest's `rustls` feature for a TLS Vault.
+        let vault_addr = url(env, "VAULT_ADDR", &["http"], "an http:// URL")?
+            .trim_end_matches('/')
+            .to_owned();
+        let vault_role_id = required(env, "VAULT_ROLE_ID")?;
+        let vault_secret_id = required(env, "VAULT_SECRET_ID")?;
+        let upstream_timeout = positive(
+            env,
+            "SHOP_UPSTREAM_TIMEOUT_MS",
+            "a number of milliseconds above 0",
+        )
+        .map(|ms| Duration::from_millis(ms.into()))?;
+        Ok(Self {
+            database_url,
+            vault_addr,
+            vault_role_id,
+            vault_secret_id,
+            upstream_timeout,
+        })
+    }
+}
+
 pub struct ServeConfig {
     pub listen: SocketAddr,
     pub database_url: String,
@@ -56,19 +92,13 @@ impl ServeConfig {
         let listen = required(env, "SHOP_LISTEN_ADDR")?
             .parse()
             .map_err(|_| ConfigError::Malformed("SHOP_LISTEN_ADDR", "ip:port"))?;
-        let database_url = database_url(env)?;
-        // ponytail: plain HTTP only; add reqwest's `rustls` feature for a TLS Vault.
-        let vault_addr = url(env, "VAULT_ADDR", &["http"], "an http:// URL")?
-            .trim_end_matches('/')
-            .to_owned();
-        let vault_role_id = required(env, "VAULT_ROLE_ID")?;
-        let vault_secret_id = required(env, "VAULT_SECRET_ID")?;
-        let upstream_timeout = positive(
-            env,
-            "SHOP_UPSTREAM_TIMEOUT_MS",
-            "a number of milliseconds above 0",
-        )
-        .map(|ms| Duration::from_millis(ms.into()))?;
+        let RewrapConfig {
+            database_url,
+            vault_addr,
+            vault_role_id,
+            vault_secret_id,
+            upstream_timeout,
+        } = RewrapConfig::read(env)?;
         // ponytail: no TLS and no authentication; add lettre's `rustls` feature for a real relay.
         let smtp_url = url(env, "SMTP_URL", &["smtp"], "an smtp:// URL")?;
         // Credentials would be dropped in silence: nothing here authenticates.
