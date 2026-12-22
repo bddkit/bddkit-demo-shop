@@ -1,44 +1,20 @@
 //! The API without its services: closed ports and a stand-in for Vault. The
 //! healthy path needs a real Postgres and is covered by the acceptance run.
 
-use std::time::{Duration, Instant};
+mod common;
+
+use std::time::Instant;
 
 use axum::Router;
 use axum::http::StatusCode;
 use axum::routing::get;
 use serde_json::{Value, json};
-use shop::config::ServeConfig;
 use tokio::net::TcpListener;
 
-const TIMEOUT: Duration = Duration::from_millis(500);
-
-/// An address that refuses connections.
-async fn closed() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    listener.local_addr().unwrap().to_string()
-}
-
-async fn spawn(app: Router) -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = listener.local_addr().unwrap().to_string();
-    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    address
-}
+use common::{TIMEOUT, closed, shop, spawn};
 
 async fn vault(status: StatusCode) -> String {
     spawn(Router::new().route("/v1/sys/health", get(async move || status))).await
-}
-
-async fn shop(postgres: &str, vault: &str) -> String {
-    let config = ServeConfig {
-        listen: "127.0.0.1:0".parse().unwrap(),
-        database_url: format!("postgres://shop:shop@{postgres}/shop"),
-        vault_addr: format!("http://{vault}"),
-        vault_role_id: "role".to_owned(),
-        vault_secret_id: "secret".to_owned(),
-        upstream_timeout: TIMEOUT,
-    };
-    spawn(shop::app(&config).await.unwrap()).await
 }
 
 async fn call(method: reqwest::Method, shop: &str, path: &str) -> (u16, Value) {

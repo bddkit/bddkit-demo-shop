@@ -3,12 +3,22 @@
 paths: [shop/, internals/]
 templates: [steps/]
 
+default_api: shop
 default_vault: root
 
 resources:
   api:
     shop:
       base_url: http://127.0.0.1:8080
+      default_headers:
+        Content-Type: application/json
+    # Where the shop's letters end up; its REST API reads them.
+    mailpit:
+      base_url: http://127.0.0.1:8025
+  # The parameters the shop's login uses.
+  srp:
+    shop:
+      variant: rfc5054
   db:
     shop:
       dsn: postgres://shop:shop@127.0.0.1:5432/shop

@@ -37,8 +37,14 @@ pub struct ServeConfig {
     pub vault_addr: String,
     pub vault_role_id: String,
     pub vault_secret_id: String,
-    /// Limit on one call to Postgres or Vault.
+    /// Limit on one call to Postgres, Vault or the SMTP server.
     pub upstream_timeout: Duration,
+    /// `smtp://host:port`, plain text.
+    pub smtp_url: String,
+    /// How long a confirmation code lives.
+    pub code_ttl: Duration,
+    /// How many times a confirmation code may be tried.
+    pub code_attempts: i32,
 }
 
 impl ServeConfig {
@@ -53,15 +59,28 @@ impl ServeConfig {
             .to_owned();
         let vault_role_id = required(env, "VAULT_ROLE_ID")?;
         let vault_secret_id = required(env, "VAULT_SECRET_ID")?;
-        let upstream_timeout = required(env, "SHOP_UPSTREAM_TIMEOUT_MS")?
-            .parse()
-            .ok()
-            .filter(|ms| *ms > 0)
-            .map(Duration::from_millis)
-            .ok_or(ConfigError::Malformed(
-                "SHOP_UPSTREAM_TIMEOUT_MS",
-                "a number of milliseconds above 0",
-            ))?;
+        let upstream_timeout = positive(
+            env,
+            "SHOP_UPSTREAM_TIMEOUT_MS",
+            "a number of milliseconds above 0",
+        )
+        .map(|ms| Duration::from_millis(ms.into()))?;
+        // ponytail: no TLS and no authentication; add lettre's `rustls` feature for a real relay.
+        let smtp_url = url(env, "SMTP_URL", &["smtp"], "an smtp:// URL")?;
+        // Credentials would be dropped in silence: nothing here authenticates.
+        if Url::parse(&smtp_url)
+            .is_ok_and(|url| !url.username().is_empty() || url.password().is_some())
+        {
+            return Err(ConfigError::Malformed(
+                "SMTP_URL",
+                "an smtp:// URL without credentials",
+            ));
+        }
+        let code_ttl = positive(env, "SHOP_CODE_TTL_SECS", "a number of seconds above 0")
+            .map(|secs| Duration::from_secs(secs.into()))?;
+        let code_attempts = positive(env, "SHOP_CODE_ATTEMPTS", "a number above 0")?;
+        let code_attempts = i32::try_from(code_attempts)
+            .map_err(|_| ConfigError::Malformed("SHOP_CODE_ATTEMPTS", "a number above 0"))?;
         Ok(Self {
             listen,
             database_url,
@@ -69,6 +88,9 @@ impl ServeConfig {
             vault_role_id,
             vault_secret_id,
             upstream_timeout,
+            smtp_url,
+            code_ttl,
+            code_attempts,
         })
     }
 }
@@ -90,6 +112,14 @@ fn required(env: Env, name: &'static str) -> Result<String, ConfigError> {
         .ok_or(ConfigError::Missing(name))
 }
 
+fn positive(env: Env, name: &'static str, expected: &'static str) -> Result<u32, ConfigError> {
+    required(env, name)?
+        .parse()
+        .ok()
+        .filter(|number| *number > 0)
+        .ok_or(ConfigError::Malformed(name, expected))
+}
+
 fn url(
     env: Env,
     name: &'static str,
@@ -107,13 +137,16 @@ fn url(
 mod tests {
     use super::*;
 
-    const GOOD: [(&str, &str); 6] = [
+    const GOOD: [(&str, &str); 9] = [
         ("SHOP_LISTEN_ADDR", "127.0.0.1:8080"),
         ("DATABASE_URL", "postgres://shop:hunter2@db/shop"),
         ("VAULT_ADDR", "http://vault:8200/"),
         ("VAULT_ROLE_ID", "role"),
         ("VAULT_SECRET_ID", "secret"),
         ("SHOP_UPSTREAM_TIMEOUT_MS", "1500"),
+        ("SMTP_URL", "smtp://mailpit:1025"),
+        ("SHOP_CODE_TTL_SECS", "900"),
+        ("SHOP_CODE_ATTEMPTS", "5"),
     ];
 
     fn read_with(name: &str, value: Option<&str>) -> Result<ServeConfig, ConfigError> {
@@ -132,6 +165,8 @@ mod tests {
         let config = read_with("", None).ok().unwrap();
         assert_eq!(config.vault_addr, "http://vault:8200");
         assert_eq!(config.upstream_timeout, Duration::from_millis(1500));
+        assert_eq!(config.code_ttl, Duration::from_secs(900));
+        assert_eq!(config.code_attempts, 5);
     }
 
     #[test]
@@ -157,6 +192,13 @@ mod tests {
             ("VAULT_ADDR", "https://vault:8200"),
             ("SHOP_UPSTREAM_TIMEOUT_MS", "0"),
             ("SHOP_UPSTREAM_TIMEOUT_MS", "2s"),
+            ("SMTP_URL", "mailpit:1025"),
+            ("SMTP_URL", "smtps://mailpit"),
+            ("SMTP_URL", "smtp://shop:hunter2@mailpit"),
+            ("SMTP_URL", "smtp://:hunter2@mailpit"),
+            ("SHOP_CODE_TTL_SECS", "0"),
+            ("SHOP_CODE_ATTEMPTS", "0"),
+            ("SHOP_CODE_ATTEMPTS", "many"),
         ];
         for (name, value) in cases {
             let error = read_with(name, Some(value)).err().unwrap().to_string();

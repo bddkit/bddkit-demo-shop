@@ -5,7 +5,7 @@ use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use sea_orm::sea_query::Expr;
-use sea_orm::{ColumnTrait, DbErr, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder};
+use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder};
 use sea_orm::{QuerySelect, Value as SqlValue};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -228,25 +228,4 @@ pub async fn product(
         )
         .await?;
     Ok(Json(Detail { product, variants }))
-}
-
-impl AppState {
-    /// One call to Postgres, within the upstream timeout. The cause of a
-    /// failure goes to the log, not to the caller.
-    async fn query<T>(&self, call: impl Future<Output = Result<T, DbErr>>) -> Result<T, ApiError> {
-        let (status, cause) = match tokio::time::timeout(self.upstream_timeout, call).await {
-            Ok(Ok(value)) => return Ok(value),
-            Ok(Err(error @ (DbErr::Conn(_) | DbErr::ConnectionAcquire(_)))) => {
-                (StatusCode::SERVICE_UNAVAILABLE, error.to_string())
-            }
-            Ok(Err(error)) => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
-            Err(_) => (StatusCode::SERVICE_UNAVAILABLE, "timed out".to_owned()),
-        };
-        eprintln!("catalog: postgres: {cause}");
-        Err(if status == StatusCode::SERVICE_UNAVAILABLE {
-            ApiError::new(status, "unavailable", "the catalog is unavailable")
-        } else {
-            ApiError::new(status, "internal", "the request failed")
-        })
-    }
 }
