@@ -2,11 +2,11 @@ use std::process::ExitCode;
 
 use migration::{Migrator, MigratorTrait};
 use sea_orm::Database;
-use shop::config::{self, ServeConfig};
+use shop::config::{self, RewrapConfig, ServeConfig};
 
 type Result = std::result::Result<(), Box<dyn std::error::Error>>;
 
-const USAGE: &str = "usage: shop serve | shop migrate [--seed]";
+const USAGE: &str = "usage: shop serve | shop migrate [--seed] | shop pii rewrap";
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -16,6 +16,7 @@ async fn main() -> ExitCode {
         ["serve"] => serve().await,
         ["migrate"] => migrate(false).await,
         ["migrate", "--seed"] => migrate(true).await,
+        ["pii", "rewrap"] => rewrap().await,
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);
@@ -51,5 +52,11 @@ async fn migrate(seed: bool) -> Result {
         let products = shop::seed::load(&db).await?;
         println!("{products} products seeded");
     }
+    Ok(())
+}
+
+async fn rewrap() -> Result {
+    let updated = shop::pii::rewrap(&RewrapConfig::read(&env)?).await?;
+    println!("rewrapped rows: {updated}");
     Ok(())
 }
