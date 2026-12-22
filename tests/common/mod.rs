@@ -3,6 +3,7 @@
 // Each test binary uses its own part of this.
 #![allow(dead_code)]
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 pub mod hawk_client;
@@ -101,9 +102,12 @@ pub fn hex(bytes: &[u8]) -> String {
 
 /// A new pending customer: the id, and the address as registered, in mixed case.
 pub async fn register(shop: &str) -> (String, String) {
-    // The database outlives the run.
+    // The database outlives the run. Tests in parallel can read the same
+    // nanosecond, hence the counter.
+    static NEXT: AtomicU32 = AtomicU32::new(0);
     let run = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
-    let email = format!("Login-{}@Example.com", run.as_nanos());
+    let next = NEXT.fetch_add(1, Ordering::Relaxed);
+    let email = format!("Login-{}-{next}@Example.com", run.as_nanos());
     let verifier = srp_client::verifier(&email.to_lowercase(), PASSWORD, &SALT);
     let body = json!({
         "email": email,
