@@ -6,6 +6,7 @@ mod error;
 mod health;
 mod login;
 pub mod seed;
+mod sessions;
 pub mod vault;
 
 use std::sync::Arc;
@@ -14,7 +15,7 @@ use std::time::Duration;
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::http::StatusCode;
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use lettre::{AsyncSmtpTransport, Tokio1Executor};
 use reqwest::Url;
 use sea_orm::{
@@ -25,6 +26,7 @@ use sea_orm::{
 use crate::config::ServeConfig;
 use crate::error::ApiError;
 use crate::login::Logins;
+use crate::sessions::Sessions;
 use crate::vault::Vault;
 
 #[derive(Clone)]
@@ -38,6 +40,7 @@ struct AppState {
     logins: Arc<Logins>,
     login_ttl: Duration,
     session_ttl: Duration,
+    sessions: Arc<Sessions>,
 }
 
 /// Builds the router. The database pool connects on first use, so the shop
@@ -62,6 +65,7 @@ pub async fn app(config: &ServeConfig) -> Result<Router, Box<dyn std::error::Err
         logins: Arc::default(),
         login_ttl: config.login_ttl,
         session_ttl: config.session_ttl,
+        sessions: Arc::default(),
     };
     Ok(Router::new()
         .route("/healthz", get(health::healthz))
@@ -73,6 +77,8 @@ pub async fn app(config: &ServeConfig) -> Result<Router, Box<dyn std::error::Err
         .route("/api/v1/customers/resend-code", post(customers::resend))
         .route("/api/v1/auth/srp/start", post(login::start))
         .route("/api/v1/auth/srp/finish", post(login::finish))
+        .route("/api/v1/me", get(sessions::me))
+        .route("/api/v1/sessions/current", delete(sessions::logout))
         .fallback(async || ApiError::new(StatusCode::NOT_FOUND, "not_found", "no such route"))
         .method_not_allowed_fallback(async || {
             ApiError::new(
