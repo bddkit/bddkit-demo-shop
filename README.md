@@ -1,0 +1,145 @@
+# bddkit demo shop
+
+A small shop that shows what one [bddkit](https://github.com/bddkit/bddkit) scenario can cover: an HTTP API, the letter it sends, and, in separate files, its database and Vault. The shop is an ordinary Rust service (axum, SeaORM, Postgres, Vault transit) with no hooks for tests. It has a read-only product catalog, registration with email confirmation, SRP-6a login and Hawk-signed sessions.
+
+The onboarding scenario, from [`acceptance/shop/sessions.feature`](acceptance/shop/sessions.feature):
+
+```gherkin
+  Scenario: Onboarding, from registration to the profile
+    Given a registered customer
+    When the customer confirms the address with the code from the letter
+    Then the address is confirmed
+    When the customer logs in
+    Then the customer sees the profile
+```
+
+The steps are Gherkin step templates from [`acceptance/steps/`](acceptance/steps/). Behind them the customer registers with an SRP verifier, the code is read from the letter, the login proves the password without sending it, and the profile request is signed with the key that the login agreed on. The files in [`acceptance/internals/`](acceptance/internals/) check that personal data is stored as Vault ciphertexts and what the shop's Vault policy allows and denies.
+
+## Run it
+
+You need:
+
+- git, curl and Docker with Compose v2;
+- Linux or macOS on x86_64 or arm64 (the commands do not work on native Windows);
+- the ports 8080, 8025, 8200 and 5432 free on 127.0.0.1.
+
+Rust is not needed for this part: the shop is compiled inside Docker, so the first start takes several minutes.
+
+```sh
+git clone https://github.com/bddkit/bddkit-demo-shop
+cd bddkit-demo-shop
+docker compose up --wait
+acceptance/install-bddkit.sh
+export PATH="$HOME/.local/bin:$PATH"
+bddkit run --config acceptance/bddkit.yaml
+```
+
+A green run ends with `failed: 0` and exit code 0.
+
+[`acceptance/install-bddkit.sh`](acceptance/install-bddkit.sh) installs bddkit 0.8.1 into `~/.local/bin`, replacing a `bddkit` that is already there, and the plugins `api` 0.2.1, `db` 0.1.1, `vault` 0.2.1 and `exec` 0.5.0 for your user. In a terminal, bddkit may ask once after a run whether to send anonymous usage counts. Either answer works.
+
+To check the configuration and probe the stand without running the scenarios:
+
+```sh
+bddkit doctor --config acceptance/bddkit.yaml --live
+```
+
+## Maintenance suite
+
+[`acceptance/maintenance/`](acceptance/maintenance/) shows the shop through a rotation of its encryption key and through a Vault that does not answer. Run it after the main suite, from the same shell:
+
+```sh
+bddkit run --config acceptance/maintenance/bddkit.maintenance.yaml
+```
+
+It changes the whole stand, so nothing else should use the stand meanwhile. It rotates the key `shop-pii`, moves the stored ciphertexts to the new version with `shop pii rewrap`, forbids decryption with older versions, and pauses the Vault container twice. It uses the `exec` plugin to call `docker compose`. It can be run again on the same stand.
+
+A guard process unpauses Vault when the scenario ends, passed or failed. If a run was interrupted and Vault stayed paused (registration answers 503 `vault_unavailable`):
+
+```sh
+docker compose unpause vault
+```
+
+## Reset the stand
+
+```sh
+docker compose down
+docker compose up --wait
+```
+
+Vault runs in dev mode and keeps its keys in memory, and Postgres keeps its data on tmpfs. Reset the two together: after a restart of Vault alone the stored data cannot be decrypted.
+
+`up` rebuilds the shop image from the current sources. When it runs the `migrate` service again, `migrate --seed` deletes the catalog and inserts it from [`seed/products.yaml`](seed/products.yaml), which is compiled into the binary. Customers are not touched.
+
+## API
+
+The API takes and returns JSON. An error has the form `{"error": {"code": "…", "message": "…"}}`.
+
+| Request | What it does |
+| --- | --- |
+| `GET /healthz` | 200 when Postgres and Vault answer |
+| `GET /api/v1/categories` | the categories |
+| `GET /api/v1/products` | filters `category`, `q`, `price_min`, `price_max`, `attr.<name>`; `sort`, `page`, `per_page` |
+| `GET /api/v1/products/{slug}` | one product with its variants |
+| `POST /api/v1/customers` | register: `email`, `name`, `phone`, `salt`, `verifier` |
+| `POST /api/v1/customers/confirm` | confirm with `email` and `code` |
+| `POST /api/v1/customers/resend-code` | send a new code to `email` |
+| `POST /api/v1/auth/srp/start` | start a login with `email` |
+| `POST /api/v1/auth/srp/finish` | finish it with `login_id`, `a`, `m1` |
+| `GET /api/v1/me` | the profile, signed |
+| `DELETE /api/v1/sessions/current` | log out, signed |
+
+A code lives 15 minutes and allows 5 attempts, a started login lives 60 seconds, a session 30 minutes. These values and the addresses of the services are environment variables of the `shop` service in [`compose.yaml`](compose.yaml). [`src/config.rs`](src/config.rs) reads them.
+
+## Where to look
+
+Letters: Mailpit at <http://127.0.0.1:8025>. The scenarios read the same letters through its REST API.
+
+Database: `postgres://shop:shop@127.0.0.1:5432/shop`, or from the container:
+
+```sh
+docker compose exec postgres psql -U shop -d shop -c 'SELECT id, status, email_enc FROM customers'
+```
+
+Vault: <http://127.0.0.1:8200>, token `dev-only-token`. For example, the key of personal data and its versions:
+
+```sh
+docker compose exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=dev-only-token vault vault read transit/keys/shop-pii
+```
+
+The keys, the policy and the shop's AppRole are set up by [`vault/init.sh`](vault/init.sh) and [`vault/shop-policy.hcl`](vault/shop-policy.hcl).
+
+Hawk: a request is signed with the `session_id` as the id and the SRP session key, as 64 hex characters, as the key. The payload hash is required, the clock may differ by 60 seconds and a nonce works once. The server side is [`src/sessions.rs`](src/sessions.rs), the steps are [`acceptance/steps/sessions.feature`](acceptance/steps/sessions.feature).
+
+SRP: SRP-6a with the 4096-bit group of RFC 5054 and SHA-256. The server side is [`src/login.rs`](src/login.rs), the steps are [`acceptance/steps/login.feature`](acceptance/steps/login.feature).
+
+Step templates: [`acceptance/steps/`](acceptance/steps/), one file per area. A template declares the variables it takes from the caller with `@imports` and the ones it returns with `@exports`.
+
+## Rust tests
+
+Some tests need the running stand: Postgres with the migrations applied and a Vault set up by `vault/init.sh`. `docker compose up --wait` provides both.
+
+```sh
+cargo test --workspace --locked
+```
+
+CI uses Rust 1.97.1. `DATABASE_URL` and `VAULT_ADDR` point the tests at other addresses; that Vault still needs the root token `dev-only-token` and the AppRole of `vault/init.sh`. The tests rotate `shop-pii` and leave customers in the database.
+
+The full CI sequence is in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+## Known simplifications
+
+These are deliberate for a demo.
+
+- Registered addresses can be discovered. Registration answers 409 `email_taken`, and the start of a login answers 401 for an unknown address and 200 for a registered one.
+- No route has a rate limit. `resend-code` can be called any number of times for an unconfirmed address, and each new code gets 5 fresh attempts, so the limit on attempts holds per code only.
+- `GET /api/v1/products` puts no cap on the number of `attr.*` filters.
+- Unconfirmed logins, sessions and nonces live in the memory of the shop. It runs as one instance, and a restart logs everyone out.
+- Vault runs in dev mode with a fixed root token and fixed AppRole credentials, and Postgres runs on tmpfs. All ports are bound to 127.0.0.1.
+- The shop speaks plain HTTP, and so do its calls to Vault. Letters go over SMTP without TLS or authentication.
+- Letters are not retried. A registration succeeds even if its letter is lost; `resend-code` sends another.
+- The SRP implementation is the crate `srp`, pinned at the pre-release `0.7.0-rc.3`. It has had no independent security audit.
+
+## License
+
+[Apache-2.0](LICENSE)
