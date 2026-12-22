@@ -10,7 +10,7 @@ use crate::AppState;
 use crate::error::ApiError;
 
 pub async fn healthz(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
-    let (postgres, vault) = tokio::join!(postgres(&state), vault(&state));
+    let (postgres, vault) = tokio::join!(postgres(&state), state.vault.healthy());
     let down: Vec<&str> = [("postgres", postgres), ("vault", vault)]
         .into_iter()
         .filter_map(|(name, up)| (!up).then_some(name))
@@ -32,18 +32,5 @@ async fn postgres(state: &AppState) -> bool {
         Err(_) => "timed out".to_owned(),
     };
     eprintln!("healthz: postgres: {cause}");
-    false
-}
-
-/// `sys/health` needs no token and answers non-2xx when sealed or uninitialised.
-async fn vault(state: &AppState) -> bool {
-    let url = format!("{}/v1/sys/health", state.vault_addr);
-    let cause = match state.http.get(url).send().await {
-        Ok(response) if response.status().is_success() => return true,
-        Ok(response) => format!("sys/health answered {}", response.status()),
-        // `Debug` keeps the underlying cause; the URL may carry credentials.
-        Err(error) => format!("{:?}", error.without_url()),
-    };
-    eprintln!("healthz: vault: {cause}");
     false
 }

@@ -34,6 +34,8 @@ async fn shop(postgres: &str, vault: &str) -> String {
         listen: "127.0.0.1:0".parse().unwrap(),
         database_url: format!("postgres://shop:shop@{postgres}/shop"),
         vault_addr: format!("http://{vault}"),
+        vault_role_id: "role".to_owned(),
+        vault_secret_id: "secret".to_owned(),
         upstream_timeout: TIMEOUT,
     };
     spawn(shop::app(&config).await.unwrap()).await
