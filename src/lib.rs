@@ -4,7 +4,9 @@ mod entity;
 mod error;
 mod health;
 pub mod seed;
+pub mod vault;
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
@@ -14,12 +16,12 @@ use sea_orm::{ConnectOptions, Database, DatabaseConnection};
 
 use crate::config::ServeConfig;
 use crate::error::ApiError;
+use crate::vault::Vault;
 
 #[derive(Clone)]
 struct AppState {
     db: DatabaseConnection,
-    http: reqwest::Client,
-    vault_addr: String,
+    vault: Arc<Vault>,
     upstream_timeout: Duration,
 }
 
@@ -32,10 +34,12 @@ pub async fn app(config: &ServeConfig) -> Result<Router, Box<dyn std::error::Err
         .acquire_timeout(config.upstream_timeout);
     let state = AppState {
         db: Database::connect(options).await?,
-        http: reqwest::Client::builder()
-            .timeout(config.upstream_timeout)
-            .build()?,
-        vault_addr: config.vault_addr.clone(),
+        vault: Arc::new(Vault::new(
+            &config.vault_addr,
+            &config.vault_role_id,
+            &config.vault_secret_id,
+            config.upstream_timeout,
+        )?),
         upstream_timeout: config.upstream_timeout,
     };
     Ok(Router::new()

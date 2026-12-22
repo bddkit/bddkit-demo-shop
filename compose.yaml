@@ -34,6 +34,19 @@ services:
       timeout: 3s
       retries: 30
 
+  # One-shot: transit, the keys, the policy and the shop's AppRole.
+  vault-init:
+    image: hashicorp/vault:2.2.2
+    entrypoint: ["sh", "/vault-init/init.sh"]
+    environment:
+      VAULT_ADDR: http://vault:8200
+      VAULT_TOKEN: dev-only-token
+    volumes:
+      - ./vault:/vault-init:ro
+    depends_on:
+      vault:
+        condition: service_healthy
+
   mailpit:
     image: axllent/mailpit:v1.35.1
     ports:
@@ -65,14 +78,17 @@ services:
       SHOP_LISTEN_ADDR: 0.0.0.0:8080
       DATABASE_URL: postgres://shop:shop@postgres:5432/shop
       VAULT_ADDR: http://vault:8200
+      # Set by `vault-init`, fixed for the local stand.
+      VAULT_ROLE_ID: shop-dev-role-id
+      VAULT_SECRET_ID: shop-dev-secret-id
       SHOP_UPSTREAM_TIMEOUT_MS: "2000"
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
       migrate:
         condition: service_completed_successfully
-      vault:
-        condition: service_healthy
+      vault-init:
+        condition: service_completed_successfully
       mailpit:
         condition: service_healthy
     healthcheck:
