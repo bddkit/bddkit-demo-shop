@@ -20,16 +20,16 @@ const INDEX_KEY: &str = "shop-email-index";
 
 #[derive(Debug)]
 pub enum VaultError {
-    /// Vault answered and said no.
-    Status(StatusCode),
-    /// No usable answer in time.
+    /// Vault answered and said no, on this API path.
+    Status(StatusCode, String),
+    /// No usable answer in time. The text starts with the API path.
     Unavailable(String),
 }
 
 impl fmt::Display for VaultError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Status(status) => write!(f, "answered {status}"),
+            Self::Status(status, path) => write!(f, "{path}: answered {status}"),
             Self::Unavailable(cause) => f.write_str(cause),
         }
     }
@@ -58,9 +58,9 @@ struct Session {
 
 impl Session {
     /// Reads the `auth` block of a login or a renewal made at `asked`.
-    fn read(answer: &Value, asked: Instant) -> Result<Self, VaultError> {
-        let token = string(answer, "/auth/client_token")?;
-        let lease = number(answer, "/auth/lease_duration")?;
+    fn read(answer: &Value, asked: Instant, path: &str) -> Result<Self, VaultError> {
+        let token = string(answer, path, "/auth/client_token")?;
+        let lease = number(answer, path, "/auth/lease_duration")?;
         let renew_at = asked + Duration::from_secs(lease) * 2 / 3;
         Ok(Self {
             token,
@@ -103,32 +103,33 @@ impl Vault {
             "plaintext": STANDARD.encode(plaintext),
             "context": STANDARD.encode(customer_id),
         });
-        let answer = self.transit("encrypt", PII_KEY, body).await?;
-        string(&answer, "/data/ciphertext")
+        self.transit("encrypt", PII_KEY, body, "/data/ciphertext")
+            .await
     }
 
     pub async fn decrypt(&self, customer_id: &str, ciphertext: &str) -> Result<String, VaultError> {
         let body = json!({"ciphertext": ciphertext, "context": STANDARD.encode(customer_id)});
-        let answer = self.transit("decrypt", PII_KEY, body).await?;
+        let field = "/data/plaintext";
+        let encoded = self.transit("decrypt", PII_KEY, body, field).await?;
         STANDARD
-            .decode(string(&answer, "/data/plaintext")?)
+            .decode(encoded)
             .ok()
             .and_then(|bytes| String::from_utf8(bytes).ok())
-            .ok_or_else(|| unexpected("/data/plaintext"))
+            .ok_or_else(|| unexpected(&format!("transit/decrypt/{PII_KEY}"), field))
     }
 
     /// The same plaintext under the latest key version, without exposing it.
     pub async fn rewrap(&self, customer_id: &str, ciphertext: &str) -> Result<String, VaultError> {
         let body = json!({"ciphertext": ciphertext, "context": STANDARD.encode(customer_id)});
-        let answer = self.transit("rewrap", PII_KEY, body).await?;
-        string(&answer, "/data/ciphertext")
+        self.transit("rewrap", PII_KEY, body, "/data/ciphertext")
+            .await
     }
 
     /// The latest version of the key of personal data.
     pub async fn key_version(&self) -> Result<u64, VaultError> {
         let path = format!("transit/keys/{PII_KEY}");
         let answer = self.call(Method::GET, &path, None).await?;
-        number(&answer, "/data/latest_version")
+        number(&answer, &path, "/data/latest_version")
     }
 
     /// What an address is looked up by, in any letter case.
@@ -146,7 +147,7 @@ impl Vault {
         match self.send(Method::GET, "sys/health", None, None).await {
             Ok(_) => true,
             Err(error) => {
-                eprintln!("healthz: vault: sys/health: {error}");
+                eprintln!("healthz: vault: {error}");
                 false
             }
         }
@@ -154,13 +155,20 @@ impl Vault {
 
     async fn hmac(&self, input: &str) -> Result<String, VaultError> {
         let body = json!({"input": STANDARD.encode(input)});
-        let answer = self.transit("hmac", INDEX_KEY, body).await?;
-        string(&answer, "/data/hmac")
+        self.transit("hmac", INDEX_KEY, body, "/data/hmac").await
     }
 
-    async fn transit(&self, action: &str, key: &str, body: Value) -> Result<Value, VaultError> {
+    /// One transit operation; the text of `field` in its answer.
+    async fn transit(
+        &self,
+        action: &str,
+        key: &str,
+        body: Value,
+        field: &str,
+    ) -> Result<String, VaultError> {
         let path = format!("transit/{action}/{key}");
-        self.call(Method::POST, &path, Some(body)).await
+        let answer = self.call(Method::POST, &path, Some(body)).await?;
+        string(&answer, &path, field)
     }
 
     /// One authenticated request within `limit`.
@@ -173,7 +181,7 @@ impl Vault {
         let call = async {
             let token = self.token().await?;
             let answer = self.answer(method, path, Some(&token), body).await;
-            if let Err(VaultError::Status(StatusCode::FORBIDDEN)) = answer {
+            if let Err(VaultError::Status(StatusCode::FORBIDDEN, _)) = answer {
                 // The token may be revoked: the next operation logs in again,
                 // unless another one has done so already.
                 self.session
@@ -185,7 +193,7 @@ impl Vault {
         };
         tokio::time::timeout(self.limit, call)
             .await
-            .unwrap_or_else(|_| Err(VaultError::Unavailable("timed out".to_owned())))
+            .unwrap_or_else(|_| Err(VaultError::Unavailable(format!("{path}: timed out"))))
     }
 
     /// The cached token, renewed late in its lease. A token that cannot be
@@ -201,7 +209,7 @@ impl Vault {
             let answer = self
                 .answer(Method::POST, path, Some(&current.token), None)
                 .await;
-            if let Ok(renewed) = answer.and_then(|answer| Session::read(&answer, asked))
+            if let Ok(renewed) = answer.and_then(|answer| Session::read(&answer, asked, path))
                 && renewed.lease >= current.lease
             {
                 *current = renewed;
@@ -209,10 +217,9 @@ impl Vault {
             }
         }
         let body = json!({"role_id": self.role_id, "secret_id": self.secret_id});
-        let answer = self
-            .answer(Method::POST, "auth/approle/login", None, Some(body))
-            .await?;
-        let fresh = Session::read(&answer, asked)?;
+        let path = "auth/approle/login";
+        let answer = self.answer(Method::POST, path, None, Some(body)).await?;
+        let fresh = Session::read(&answer, asked, path)?;
         let token = fresh.token.clone();
         *session = Some(fresh);
         Ok(token)
@@ -234,9 +241,9 @@ impl Vault {
         if let Some(body) = body {
             request = request.json(&body);
         }
-        let response = request.send().await.map_err(transport)?;
+        let response = request.send().await.map_err(|e| transport(path, e))?;
         if !response.status().is_success() {
-            return Err(VaultError::Status(response.status()));
+            return Err(VaultError::Status(response.status(), path.to_owned()));
         }
         Ok(response)
     }
@@ -249,32 +256,32 @@ impl Vault {
         body: Option<Value>,
     ) -> Result<Value, VaultError> {
         let response = self.send(method, path, token, body).await?;
-        response.json().await.map_err(transport)
+        response.json().await.map_err(|e| transport(path, e))
     }
 }
 
 /// `Debug` keeps the underlying cause; the URL may carry credentials.
-fn transport(error: reqwest::Error) -> VaultError {
-    VaultError::Unavailable(format!("{:?}", error.without_url()))
+fn transport(path: &str, error: reqwest::Error) -> VaultError {
+    VaultError::Unavailable(format!("{path}: {:?}", error.without_url()))
 }
 
-fn unexpected(field: &str) -> VaultError {
-    VaultError::Unavailable(format!("unexpected answer: no {field}"))
+fn unexpected(path: &str, field: &str) -> VaultError {
+    VaultError::Unavailable(format!("{path}: unexpected answer: no {field}"))
 }
 
-fn string(answer: &Value, field: &str) -> Result<String, VaultError> {
+fn string(answer: &Value, path: &str, field: &str) -> Result<String, VaultError> {
     answer
         .pointer(field)
         .and_then(Value::as_str)
         .map(str::to_owned)
-        .ok_or_else(|| unexpected(field))
+        .ok_or_else(|| unexpected(path, field))
 }
 
-fn number(answer: &Value, field: &str) -> Result<u64, VaultError> {
+fn number(answer: &Value, path: &str, field: &str) -> Result<u64, VaultError> {
     answer
         .pointer(field)
         .and_then(Value::as_u64)
-        .ok_or_else(|| unexpected(field))
+        .ok_or_else(|| unexpected(path, field))
 }
 
 #[cfg(test)]
@@ -284,7 +291,7 @@ mod tests {
     #[test]
     fn every_failure_is_503_vault_unavailable() {
         for error in [
-            VaultError::Status(StatusCode::BAD_REQUEST),
+            VaultError::Status(StatusCode::BAD_REQUEST, "sys/health".to_owned()),
             VaultError::Unavailable("timed out".to_owned()),
         ] {
             let answer = ApiError::from(error);
