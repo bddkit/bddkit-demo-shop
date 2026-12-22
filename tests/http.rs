@@ -99,10 +99,71 @@ async fn router_refusals_have_the_error_shape() {
     for (method, path, status, code) in [
         (reqwest::Method::GET, "/nowhere", 404, "not_found"),
         (reqwest::Method::POST, "/healthz", 405, "method_not_allowed"),
+        (
+            reqwest::Method::POST,
+            "/api/v1/products",
+            405,
+            "method_not_allowed",
+        ),
     ] {
         let (got, body) = call(method, &shop, path).await;
         assert_eq!(got, status);
         assert_eq!(body["error"]["code"], code);
         assert!(body["error"]["message"].is_string(), "{body}");
+    }
+}
+
+#[tokio::test]
+async fn a_malformed_catalog_filter_is_422() {
+    // Refused before the database is asked: nothing listens on it.
+    let shop = shop(&closed().await, &closed().await).await;
+    for query in [
+        "price_min=cheap",
+        "price_max=-1",
+        "price_min=",
+        "price_max=1.5",
+        "sort=rating",
+        "page=0",
+        "page=one",
+        "per_page=0",
+        "per_page=101",
+        "attr.=red",
+        "colour=red",
+        "category=books&category=home",
+        "q=%00",
+        "category=%00",
+        "attr.size=%00",
+        "attr.%00=XS",
+    ] {
+        let path = format!("/api/v1/products?{query}");
+        let (status, body) = call(reqwest::Method::GET, &shop, &path).await;
+        assert_eq!(status, 422, "{query}: {body}");
+        assert_eq!(body["error"]["code"], "invalid_filter", "{query}");
+        assert!(body["error"]["message"].is_string(), "{body}");
+    }
+}
+
+#[tokio::test]
+async fn a_slug_no_product_can_have_is_404() {
+    let shop = shop(&closed().await, &closed().await).await;
+    for path in ["/api/v1/products/%00", "/api/v1/products/%FF"] {
+        let (status, body) = call(reqwest::Method::GET, &shop, path).await;
+        assert_eq!((status, &body["error"]["code"]), (404, &json!("not_found")));
+    }
+}
+
+#[tokio::test]
+async fn the_catalog_answers_503_while_postgres_is_down() {
+    let shop = shop(&closed().await, &closed().await).await;
+    for path in [
+        "/api/v1/categories",
+        "/api/v1/products",
+        "/api/v1/products/amber-lamp",
+    ] {
+        let (status, body) = call(reqwest::Method::GET, &shop, path).await;
+        assert_eq!(
+            (status, &body["error"]["code"]),
+            (503, &json!("unavailable"))
+        );
     }
 }

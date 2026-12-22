@@ -48,7 +48,8 @@ async fn migrate(seed: bool) -> Result {
     Migrator::up(&db, None).await?;
     println!("migrations applied");
     if seed {
-        println!("no seed data yet");
+        let products = shop::seed::load(&db).await?;
+        println!("{products} products seeded");
     }
     Ok(())
 }
