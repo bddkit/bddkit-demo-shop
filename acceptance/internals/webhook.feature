@@ -67,6 +67,20 @@ Feature: The payment webhook
     Then the webhook is accepted
     And the decline is recorded and the order still waits
 
+  Scenario: A repeated decline changes nothing
+    The provider repeats an event it got no answer to.
+
+    Given a payment event "payment.declined" of 5490 cents
+    And the event is signed with the webhook secret
+    When the shop receives the event
+    Then the webhook is accepted
+    And the decline is recorded and the order still waits
+    And the time of the decline is noted
+    And the decline still has the noted time
+    When the shop receives the event
+    Then the webhook is accepted
+    And the decline still has the noted time
+
   Scenario: A paid order whose webhook is lost
     The shop believes the order cancelled when the webhook of the payment arrives, so it takes the event and changes nothing, and the provider sends it no more. To the shop put back into waiting, the webhook never came.
 

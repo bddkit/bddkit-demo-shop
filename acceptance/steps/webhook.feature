@@ -106,6 +106,19 @@ Feature: Webhook steps
 
     Then I should have "orders" with "id: <<order_id>>, status: awaiting_payment, last_decline_at!: <<null>>"
 
+  @imports(order_id)
+  @exports(declined_at)
+  Scenario: the time of the decline is noted
+    Reads it from the database.
+
+    When I extract "last_decline_at" from "orders" with "id: <<order_id>>" as "declined_at"
+
+  @imports(order_id,declined_at)
+  Scenario: the decline still has the noted time
+    Checks the database: the time has not moved.
+
+    Then I should have "orders" with "id: <<order_id>>, last_decline_at: <<declined_at>>"
+
   @imports(customer_email)
   Scenario: the customer has exactly one letter about the payment
     Waits for the letter, then gives a second one time to arrive.
