@@ -1,7 +1,8 @@
-//! The payment provider's word on a payment. Its signature over the raw body is
-//! the only protection of the route. A paid order gets one letter: everything it
+//! The payment provider's word on a payment: its webhook, whose signature over
+//! the raw body is the only protection of the route, and its answer about a
+//! payment it refuses to close. A paid order gets one letter: everything it
 //! needs from Vault is decrypted before the order becomes paid, and only the
-//! request that changes the status sends it.
+//! caller that changes the status sends it.
 
 use std::fmt::Write;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -119,9 +120,26 @@ pub async fn payment(
 }
 
 impl AppState {
+    /// Asks for a payment the provider did not close. A paid one pays its order
+    /// with the checks of `payment.paid`; any other waits.
+    pub(crate) async fn reconcile(&self, secret: &str, payment: &str) -> Result<(), ApiError> {
+        let found = self.payments.read(secret, payment).await;
+        let Some(found) = found.filter(|found| found.status == "paid") else {
+            return Ok(());
+        };
+        self.apply(Event {
+            kind: "payment.paid".to_owned(),
+            payment_id: found.id,
+            reference: found.reference,
+            amount_cents: found.amount_cents,
+            currency: found.currency,
+        })
+        .await
+    }
+
     async fn apply(&self, event: Event) -> Result<(), ApiError> {
         let unknown = || {
-            eprintln!("webhook: {:?}: no order of the reference", event.kind);
+            eprintln!("payment event {:?}: no order of the reference", event.kind);
             ApiError::new(StatusCode::NOT_FOUND, "order_not_found", "no such order")
         };
         let id = Uuid::parse_str(&event.reference)
@@ -140,7 +158,7 @@ impl AppState {
             || order.total_cents != event.amount_cents
             || order.currency != event.currency
         {
-            eprintln!("webhook: order {id}: {:?} does not match it", event.kind);
+            eprintln!("order {id}: {:?} does not match it", event.kind);
             return Err(ApiError::new(
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "payment_mismatch",
@@ -148,10 +166,7 @@ impl AppState {
             ));
         }
         if order.status != "awaiting_payment" {
-            eprintln!(
-                "webhook: order {id} is {}: {:?} ignored",
-                order.status, event.kind
-            );
+            eprintln!("order {id} is {}: {:?} ignored", order.status, event.kind);
             return Ok(());
         }
         match event.kind.as_str() {
@@ -174,7 +189,7 @@ impl AppState {
                     unchanged(&id, &event.kind);
                 }
             }
-            kind => eprintln!("webhook: order {id}: {kind:?} is no known event"),
+            kind => eprintln!("order {id}: {kind:?} is no known event"),
         }
         Ok(())
     }
@@ -229,7 +244,7 @@ impl AppState {
 
 /// The order was paid or closed between the read and the write.
 fn unchanged(id: &str, kind: &str) {
-    eprintln!("webhook: order {id} changed meanwhile: {kind:?} ignored");
+    eprintln!("order {id} changed meanwhile: {kind:?} ignored");
 }
 
 fn money(cents: i64, currency: &str) -> String {

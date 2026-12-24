@@ -29,12 +29,25 @@ pub(crate) fn unavailable() -> ApiError {
     )
 }
 
+/// What the provider holds about a payment.
+#[derive(Deserialize)]
+pub struct Reported {
+    pub id: String,
+    /// The order id.
+    pub reference: String,
+    pub amount_cents: i64,
+    pub currency: String,
+    /// `open`, `processing`, `paid` or `cancelled`.
+    pub status: String,
+}
+
 /// What the provider said to closing a payment.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Closing {
     /// It takes no card, now or already before.
     Closed,
-    /// A card is being processed or it was paid: the webhook decides.
+    /// A card is being processed or it was paid: the webhook decides, or the
+    /// expiry asks for the payment.
     NotOpen,
     Unavailable,
 }
@@ -108,6 +121,24 @@ impl Payments {
             eprintln!("payment: create: {:?}", error.without_url());
             unavailable()
         })
+    }
+
+    /// The payment as the provider holds it. A failure is logged only.
+    pub async fn read(&self, secret: &str, id: &str) -> Option<Reported> {
+        let answer = async {
+            self.http
+                .get(format!("{}/v1/payments/{id}", self.url))
+                .bearer_auth(secret)
+                .send()
+                .await?
+                .error_for_status()?
+                .json()
+                .await
+        };
+        answer
+            .await
+            .map_err(|error| eprintln!("payment {id}: not read: {:?}", error.without_url()))
+            .ok()
     }
 
     /// Closes a payment, which may be closed already. A payment the provider
