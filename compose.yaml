@@ -117,6 +117,9 @@ services:
       SHOP_CODE_ATTEMPTS: "5"
       SHOP_LOGIN_TTL_SECS: "60"
       SHOP_SESSION_TTL_SECS: "1800"
+      SHOP_PAYMENT_URL: http://payment-provider:8081
+      SHOP_SECRET_TTL_SECS: "5"
+      SHOP_ORDER_TTL_SECS: "900"
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

@@ -27,26 +27,26 @@ const FREE_DELIVERY_FROM_CENTS: i64 = 10_000;
 /// The one currency of the seed.
 const CURRENCY: &str = "EUR";
 
-#[derive(Serialize)]
+#[derive(PartialEq, Serialize)]
 pub struct Item {
-    sku: String,
-    name: String,
-    price_cents: i64,
-    quantity: i32,
+    pub sku: String,
+    pub name: String,
+    pub price_cents: i64,
+    pub quantity: i32,
 }
 
 #[derive(Serialize)]
 pub struct Cart {
-    items: Vec<Item>,
-    items_cents: i64,
-    delivery_cents: i64,
-    total_cents: i64,
-    vat_cents: i64,
-    currency: &'static str,
+    pub items: Vec<Item>,
+    pub items_cents: i64,
+    pub delivery_cents: i64,
+    pub total_cents: i64,
+    pub vat_cents: i64,
+    pub currency: &'static str,
 }
 
 impl Cart {
-    fn new(items: Vec<Item>) -> Self {
+    pub fn new(items: Vec<Item>) -> Self {
         let items_cents = items
             .iter()
             .map(|item| item.price_cents * i64::from(item.quantity))
@@ -73,7 +73,7 @@ fn vat(total_cents: i64) -> i64 {
     (total_cents * 42 + 121) / 242
 }
 
-enum Owner {
+pub enum Owner {
     Customer(String),
     /// The hash of the token the guest sent, if any.
     Guest(Option<String>),
@@ -122,7 +122,7 @@ impl From<Refusal> for ApiError {
 }
 
 /// The id of the owner's cart, its row locked until the transaction ends.
-async fn lock(db: &impl ConnectionTrait, owner: &Owner) -> Result<Option<String>, DbErr> {
+pub async fn lock(db: &impl ConnectionTrait, owner: &Owner) -> Result<Option<String>, DbErr> {
     let (sql, value) = match owner {
         Owner::Customer(id) => (
             "SELECT id::text AS id FROM carts WHERE customer_id = $1::uuid FOR UPDATE",
@@ -350,7 +350,7 @@ struct Quantity {
     quantity: i64,
 }
 
-fn read<'a, T: Deserialize<'a>>(body: &'a [u8]) -> Result<T, ApiError> {
+pub fn read<'a, T: Deserialize<'a>>(body: &'a [u8]) -> Result<T, ApiError> {
     serde_json::from_slice(body).map_err(|_| invalid("the body is not the expected JSON object"))
 }
 

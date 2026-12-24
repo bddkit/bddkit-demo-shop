@@ -2,7 +2,9 @@
 
 use sea_orm::TransactionTrait;
 use sea_orm::sea_query::OnConflict;
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, QueryFilter};
+use sea_orm::{
+    ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, IntoActiveModel, QueryFilter,
+};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -81,6 +83,11 @@ pub async fn load(db: &DatabaseConnection) -> Result<usize, Box<dyn std::error::
         .map(IntoActiveModel::into_active_model);
 
     let transaction = db.begin().await?;
+    // Orders lock their variants in SKU order, and so does this, before the
+    // upsert takes them in the order of the file: neither deadlocks the other.
+    transaction
+        .execute_unprepared("SELECT 1 FROM product_variants ORDER BY sku FOR NO KEY UPDATE")
+        .await?;
     // Parents first, so that every reference of an upsert exists.
     category::Entity::insert_many(categories)
         .on_conflict(

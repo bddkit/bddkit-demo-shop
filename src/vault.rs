@@ -1,4 +1,4 @@
-//! The shop's client of Vault transit, logged in with its AppRole. No error
+//! The shop's client of Vault transit and KV, logged in with its AppRole. No error
 //! or log line repeats a plaintext, a token, a secret id or a response body.
 
 use std::fmt;
@@ -130,6 +130,13 @@ impl Vault {
         let path = format!("transit/keys/{PII_KEY}");
         let answer = self.call(Method::GET, &path, None).await?;
         number(&answer, &path, "/data/latest_version")
+    }
+
+    /// The API secret the shop sends to the payment provider.
+    pub async fn payment_api_secret(&self) -> Result<String, VaultError> {
+        let path = "secret/data/shop/payment";
+        let answer = self.call(Method::GET, path, None).await?;
+        string(&answer, path, "/data/data/api_secret")
     }
 
     /// What an address is looked up by, in any letter case.

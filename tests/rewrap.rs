@@ -129,6 +129,7 @@ async fn every_older_row_is_rewrapped_and_a_repeat_finds_nothing() {
     for n in 0..OLD {
         scratch.insert(&id(n), &encrypt(&id(n)).await).await;
     }
+    let address_enc = vault.encrypt(&id(0), "address").await.unwrap();
     reqwest::Client::new()
         .post(format!("{address}/v1/transit/keys/shop-pii/rotate"))
         .header("X-Vault-Token", "dev-only-token")
@@ -142,8 +143,36 @@ async fn every_older_row_is_rewrapped_and_a_repeat_finds_nothing() {
     let current = encrypt(&id(OLD)).await;
     scratch.insert(&id(OLD), &current).await;
 
+    // An address of the first customer, under the old version: the context is the
+    // customer's id, not the order's.
+    let order = id(OLD + 1);
+    scratch
+        .db
+        .execute_unprepared(&format!(
+            "INSERT INTO orders (id, customer_id, status, address_enc, items_cents, delivery_cents,
+                 total_cents, vat_cents, currency, payment_id, payment_url, expires_at)
+             VALUES ('{order}', '{}', 'awaiting_payment', '{address_enc}', 1, 0, 1, 0, 'EUR',
+                 'p', 'http://pay/p', now())",
+            id(0)
+        ))
+        .await
+        .unwrap();
+
     let first = scratch.rewrap(&address).await;
-    assert_eq!(updated(&first), format!("rewrapped rows: {OLD}"));
+    // The rows of both tables.
+    assert_eq!(updated(&first), format!("rewrapped rows: {}", OLD + 1));
+    let row = scratch
+        .db
+        .query_one_raw(sea_orm::Statement::from_string(
+            sea_orm::DbBackend::Postgres,
+            format!("SELECT address_enc FROM orders WHERE id = '{order}'"),
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    let stored: String = row.try_get("", "address_enc").unwrap();
+    assert!(stored.starts_with(&format!("vault:v{latest}:")), "{stored}");
+    assert_eq!(vault.decrypt(&id(0), &stored).await.unwrap(), "address");
     for n in [0, OLD - 1] {
         let stored = scratch.stored(&id(n)).await;
         for (value, column) in stored.iter().zip(COLUMNS) {

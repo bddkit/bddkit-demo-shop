@@ -1,6 +1,6 @@
 # bddkit demo shop
 
-A small shop that shows what one [bddkit](https://github.com/bddkit/bddkit) scenario can cover: an HTTP API, the letter it sends, and, in separate files, its database and Vault. The shop is an ordinary Rust service (axum, SeaORM, Postgres, Vault transit) with no hooks for tests. It has a read-only product catalog, a cart for guests and customers, registration with email confirmation, SRP-6a login and Hawk-signed sessions. A payment provider of its own takes test cards; the shop does not use it yet.
+A small shop that shows what one [bddkit](https://github.com/bddkit/bddkit) scenario can cover: an HTTP API, the letter it sends, and, in separate files, its database and Vault. The shop is an ordinary Rust service (axum, SeaORM, Postgres, Vault transit) with no hooks for tests. It has a read-only product catalog, a cart for guests and customers, registration with email confirmation, SRP-6a login and Hawk-signed sessions. A customer orders the cart, and the shop creates a payment at a payment provider of its own, which takes test cards.
 
 The onboarding scenario, from [`acceptance/shop/sessions.feature`](acceptance/shop/sessions.feature):
 
@@ -46,18 +46,19 @@ bddkit doctor --config acceptance/bddkit.yaml --live
 
 ## Maintenance suite
 
-[`acceptance/maintenance/`](acceptance/maintenance/) shows the shop through a rotation of its encryption key, a second load of the seed and a Vault that does not answer. Run it after the main suite, from the same shell:
+[`acceptance/maintenance/`](acceptance/maintenance/) shows the shop through a rotation of its encryption key, a second load of the seed, a Vault that does not answer and a payment provider that does not. Run it after the main suite, from the same shell:
 
 ```sh
 bddkit run --config acceptance/maintenance/bddkit.maintenance.yaml
 ```
 
-It changes the whole stand, so nothing else should use the stand meanwhile. It rotates the key `shop-pii`, moves the stored ciphertexts to the new version with `shop pii rewrap`, forbids decryption with older versions, loads the seed again over a changed stock, and pauses the Vault container three times. One of the pauses is made by a second `bddkit run`, on [`acceptance/killed-run/`](acceptance/killed-run/), which is then killed with SIGKILL. It uses the `exec` plugin to call `docker compose`, and `bddkit` on the `PATH` for the second run. It can be run again on the same stand.
+It changes the whole stand, so nothing else should use the stand meanwhile. It rotates the key `shop-pii`, moves the stored ciphertexts, the delivery addresses of orders among them, to the new version with `shop pii rewrap`, forbids decryption with older versions, loads the seed again over a changed stock, pauses the Vault container three times and the payment provider once. One of the pauses is made by a second `bddkit run`, on [`acceptance/killed-run/`](acceptance/killed-run/), which is then killed with SIGKILL. It uses the `exec` plugin to call `docker compose`, and `bddkit` on the `PATH` for the second run. It can be run again on the same stand.
 
-A guard process, [`acceptance/maintenance/guard.sh`](acceptance/maintenance/guard.sh), unpauses Vault when the scenario ends, passed or failed, or when `bddkit` is killed. If the guard was killed too and Vault stayed paused (registration answers 503 `vault_unavailable`):
+A guard process, [`acceptance/maintenance/guard.sh`](acceptance/maintenance/guard.sh), unpauses Vault or the payment provider when the scenario ends, passed or failed, or when `bddkit` is killed. If the guard was killed too and a container stayed paused (registration answers 503 `vault_unavailable`, or checkout 503 `payment_unavailable`), unpause that one:
 
 ```sh
 docker compose unpause vault
+docker compose unpause payment-provider
 ```
 
 ## Reset the stand
@@ -92,8 +93,11 @@ The API takes and returns JSON. An error has the form `{"error": {"code": "…",
 | `PUT /api/v1/cart/items/{sku}` | set `quantity`, 1 to 10; a guest's first one returns `X-Cart-Token` |
 | `DELETE /api/v1/cart/items/{sku}` | remove the item |
 | `POST /api/v1/cart/merge` | move the cart of the guest's `token` into the customer's, signed |
+| `POST /api/v1/orders` | order the cart to `address` (`recipient`, `line1`, optional `line2`, `city`, `postcode`, two-letter `country`), signed; 201 with `payment_url` |
+| `GET /api/v1/orders` | the customer's orders, newest first, without addresses, signed |
+| `GET /api/v1/orders/{id}` | one order with its address, signed |
 
-A code lives 15 minutes and allows 5 attempts, a started login lives 60 seconds, a session 30 minutes. These values and the addresses of the services are environment variables of the `shop` service in [`compose.yaml`](compose.yaml). [`src/config.rs`](src/config.rs) reads them.
+A code lives 15 minutes and allows 5 attempts, a started login lives 60 seconds, a session 30 minutes, an order waits 15 minutes for its payment. These values and the addresses of the services are environment variables of the `shop` service in [`compose.yaml`](compose.yaml). [`src/config.rs`](src/config.rs) reads them.
 
 ## Payment provider
 

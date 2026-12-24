@@ -6,6 +6,8 @@ mod entity;
 mod error;
 mod health;
 mod login;
+mod orders;
+mod payment;
 pub mod pii;
 pub mod seed;
 mod sessions;
@@ -28,6 +30,7 @@ use sea_orm::{
 use crate::config::ServeConfig;
 use crate::error::ApiError;
 use crate::login::Logins;
+use crate::payment::Payments;
 use crate::sessions::Sessions;
 use crate::vault::Vault;
 
@@ -43,6 +46,8 @@ struct AppState {
     login_ttl: Duration,
     session_ttl: Duration,
     sessions: Arc<Sessions>,
+    payments: Arc<Payments>,
+    order_ttl: Duration,
 }
 
 /// Builds the router. The database pool connects on first use, so the shop
@@ -68,6 +73,12 @@ pub async fn app(config: &ServeConfig) -> Result<Router, Box<dyn std::error::Err
         login_ttl: config.login_ttl,
         session_ttl: config.session_ttl,
         sessions: Arc::default(),
+        payments: Arc::new(Payments::new(
+            &config.payment_url,
+            config.secret_ttl,
+            config.upstream_timeout,
+        )?),
+        order_ttl: config.order_ttl,
     };
     Ok(Router::new()
         .route("/healthz", get(health::healthz))
@@ -87,6 +98,8 @@ pub async fn app(config: &ServeConfig) -> Result<Router, Box<dyn std::error::Err
             put(cart::put).delete(cart::delete),
         )
         .route("/api/v1/cart/merge", post(cart::merge))
+        .route("/api/v1/orders", get(orders::list).post(orders::place))
+        .route("/api/v1/orders/{id}", get(orders::show))
         .fallback(async || ApiError::new(StatusCode::NOT_FOUND, "not_found", "no such route"))
         .method_not_allowed_fallback(async || {
             ApiError::new(
