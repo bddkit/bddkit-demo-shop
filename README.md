@@ -1,6 +1,6 @@
 # bddkit demo shop
 
-A small shop that shows what one [bddkit](https://github.com/bddkit/bddkit) scenario can cover: an HTTP API, the letter it sends, and, in separate files, its database and Vault. The shop is an ordinary Rust service (axum, SeaORM, Postgres, Vault transit) with no hooks for tests. It has a read-only product catalog, registration with email confirmation, SRP-6a login and Hawk-signed sessions. A payment provider of its own takes test cards; the shop does not use it yet.
+A small shop that shows what one [bddkit](https://github.com/bddkit/bddkit) scenario can cover: an HTTP API, the letter it sends, and, in separate files, its database and Vault. The shop is an ordinary Rust service (axum, SeaORM, Postgres, Vault transit) with no hooks for tests. It has a read-only product catalog, a cart for guests and customers, registration with email confirmation, SRP-6a login and Hawk-signed sessions. A payment provider of its own takes test cards; the shop does not use it yet.
 
 The onboarding scenario, from [`acceptance/shop/sessions.feature`](acceptance/shop/sessions.feature):
 
@@ -69,7 +69,7 @@ docker compose up --wait
 
 Vault runs in dev mode and keeps its keys in memory, and Postgres keeps its data on tmpfs. Reset the two together: after a restart of Vault alone the stored data cannot be decrypted.
 
-`up` rebuilds the shop image from the current sources. When it runs the `migrate` service again, `migrate --seed` brings the catalog up to date with [`seed/products.yaml`](seed/products.yaml), which is compiled into the binary: it inserts and updates products and variants by their key and deletes those that are not in the file. The stock of an existing variant and the customers are not touched.
+`up` rebuilds the shop image from the current sources. When it runs the `migrate` service again, `migrate --seed` brings the catalog up to date with [`seed/products.yaml`](seed/products.yaml), which is compiled into the binary: it inserts and updates products and variants by their key and deletes those that are not in the file. The stock of an existing variant and the customers are not touched; a cart loses only the items whose variant is no longer in the file.
 
 ## API
 
@@ -88,6 +88,10 @@ The API takes and returns JSON. An error has the form `{"error": {"code": "…",
 | `POST /api/v1/auth/srp/finish` | finish it with `login_id`, `a`, `m1` |
 | `GET /api/v1/me` | the profile, signed |
 | `DELETE /api/v1/sessions/current` | log out, signed |
+| `GET /api/v1/cart` | the cart with its amounts, signed or with `X-Cart-Token` |
+| `PUT /api/v1/cart/items/{sku}` | set `quantity`, 1 to 10; a guest's first one returns `X-Cart-Token` |
+| `DELETE /api/v1/cart/items/{sku}` | remove the item |
+| `POST /api/v1/cart/merge` | move the cart of the guest's `token` into the customer's, signed |
 
 A code lives 15 minutes and allows 5 attempts, a started login lives 60 seconds, a session 30 minutes. These values and the addresses of the services are environment variables of the `shop` service in [`compose.yaml`](compose.yaml). [`src/config.rs`](src/config.rs) reads them.
 

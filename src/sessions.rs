@@ -1,7 +1,8 @@
 //! The sessions of logged-in customers. Every request of a session is signed
 //! with Hawk: the id is the `session_id`, the key is the SRP session key as 64
 //! hex characters taken as text, the payload hash is required. A route takes a
-//! [`Customer`] to be open to signed requests only. No key is logged.
+//! [`Customer`] to be open to signed requests only, or a [`Caller`] to be open
+//! to others too. No key is logged.
 
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
@@ -14,7 +15,7 @@ use axum::extract::{FromRequest, Request, State};
 use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, HOST};
 use axum::http::request::Parts;
 use axum::http::uri::Authority;
-use axum::http::{HeaderName, StatusCode};
+use axum::http::{HeaderMap, HeaderName, StatusCode};
 use hawk::{Header, Key, PayloadHasher, RequestBuilder, SHA256};
 use serde_json::{Value, json};
 use tokio::time::Instant;
@@ -160,11 +161,11 @@ fn signed(key: &str, header: &Header, parts: &Parts, body: &[u8], skew: Duration
 
 /// Who signed the request.
 pub struct Customer {
-    id: String,
+    pub id: String,
     session_id: String,
 }
 
-fn unauthorized() -> ApiError {
+pub fn unauthorized() -> ApiError {
     ApiError::new(
         StatusCode::UNAUTHORIZED,
         "unauthorized",
@@ -172,18 +173,51 @@ fn unauthorized() -> ApiError {
     )
 }
 
-impl FromRequest<AppState> for Customer {
+/// Anyone, with the body. A request with an `Authorization` header is a
+/// customer's: if its signature does not pass it is refused, never a guest's.
+pub struct Caller {
+    pub customer: Option<Customer>,
+    pub headers: HeaderMap,
+    pub body: Bytes,
+}
+
+impl FromRequest<AppState> for Caller {
     type Rejection = ApiError;
 
     async fn from_request(request: Request, state: &AppState) -> Result<Self, ApiError> {
         let (parts, body) = request.into_parts();
+        let signs = parts.headers.contains_key(AUTHORIZATION);
         let request = Request::from_parts(parts.clone(), body);
-        let body = Bytes::from_request(request, state)
+        let body = Bytes::from_request(request, state).await.map_err(|_| {
+            if signs {
+                unauthorized()
+            } else {
+                crate::customers::invalid("the body cannot be read")
+            }
+        })?;
+        let customer = if signs {
+            let accepted = state.sessions.accept(&parts, &body);
+            Some(accepted.ok_or_else(unauthorized)?)
+        } else {
+            None
+        };
+        Ok(Self {
+            customer,
+            headers: parts.headers,
+            body,
+        })
+    }
+}
+
+impl FromRequest<AppState> for Customer {
+    type Rejection = ApiError;
+
+    async fn from_request(request: Request, state: &AppState) -> Result<Self, ApiError> {
+        // Whatever is wrong with the request, a signed-only route answers 401.
+        Caller::from_request(request, state)
             .await
-            .map_err(|_| unauthorized())?;
-        state
-            .sessions
-            .accept(&parts, &body)
+            .ok()
+            .and_then(|caller| caller.customer)
             .ok_or_else(unauthorized)
     }
 }

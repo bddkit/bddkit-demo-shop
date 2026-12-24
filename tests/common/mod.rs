@@ -9,6 +9,8 @@ use std::time::Duration;
 pub mod hawk_client;
 pub mod srp_client;
 
+use hawk_client::Request;
+
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use num_bigint::BigUint;
@@ -153,4 +155,81 @@ pub async fn confirm(id: &str) {
         .await
         .unwrap();
     assert_eq!(done.rows_affected(), 1);
+}
+
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+}
+
+/// A request of `shop`, signed now with a nonce of its own.
+pub fn request(shop: &str, method: &'static str, path: &'static str) -> Request {
+    static NONCE: AtomicU32 = AtomicU32::new(0);
+    let (host, port) = shop.rsplit_once(':').unwrap();
+    Request {
+        method,
+        path,
+        host: host.to_owned(),
+        port: port.parse().unwrap(),
+        body: "",
+        ts: now(),
+        nonce: format!("nonce-{}", NONCE.fetch_add(1, Ordering::Relaxed)),
+    }
+}
+
+/// The status and the body of `signed` sent with this `Authorization`.
+pub async fn send(shop: &str, signed: &Request, authorization: Option<&str>) -> (u16, Value) {
+    let method = signed.method.parse().unwrap();
+    let mut request = reqwest::Client::new()
+        .request(method, format!("http://{shop}{}", signed.path))
+        .header("content-type", "application/json; charset=utf-8")
+        .body(signed.body);
+    if let Some(authorization) = authorization {
+        request = request.header("authorization", authorization);
+    }
+    let response = request.send().await.unwrap();
+    let status = response.status().as_u16();
+    let body = response.text().await.unwrap();
+    (status, serde_json::from_str(&body).unwrap_or_default())
+}
+
+pub struct Session {
+    pub shop: String,
+    pub id: String,
+    pub key: String,
+}
+
+impl Session {
+    pub async fn call(&self, signed: &Request) -> (u16, Value) {
+        let header = hawk_client::header(&self.id, &self.key, signed);
+        send(&self.shop, signed, Some(&header)).await
+    }
+
+    pub async fn get_me(&self) -> u16 {
+        let me = request(&self.shop, "GET", "/api/v1/me");
+        self.call(&me).await.0
+    }
+}
+
+/// Logs a confirmed customer in.
+pub async fn login(shop: &str, email: &str) -> Session {
+    let (finish, proof) = start(shop, email, PASSWORD).await;
+    let (status, answer) = post(shop, "auth/srp/finish", &finish.to_string()).await;
+    assert_eq!(status, 200, "{answer}");
+    Session {
+        shop: shop.to_owned(),
+        id: answer["session_id"].as_str().unwrap().to_owned(),
+        key: hex(&proof.key),
+    }
+}
+
+/// A shop over the stand with one confirmed customer logged in.
+pub async fn logged_in(config: &ServeConfig) -> (String, String, Session) {
+    let shop = spawn(shop::app(config).await.unwrap()).await;
+    let (id, email) = register(&shop).await;
+    confirm(&id).await;
+    let session = login(&shop, &email).await;
+    (id, email, session)
 }
