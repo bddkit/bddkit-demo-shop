@@ -1,0 +1,11 @@
+# Started and killed by ../maintenance/killed_run.feature, never run on its own:
+# it leaves Vault paused until its guard notices.
+paths: [.]
+
+resources:
+  # `docker compose`, from the root of the repository.
+  exec:
+    host:
+      cwd: ${BDDKIT_CONFIG_DIR}/../..
+      # Longer than the run that kills this one needs.
+      timeout_secs: 90
