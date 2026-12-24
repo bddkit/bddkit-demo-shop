@@ -71,7 +71,7 @@ bddkit doctor --config acceptance/bddkit.yaml --live
 
 ## Maintenance suite
 
-[`acceptance/maintenance/`](acceptance/maintenance/) shows the shop through a rotation of its encryption key, a change of the webhook key, a second load of the seed, a Vault that does not answer and a payment provider that does not. Run it after the main suite, from the same shell:
+[`acceptance/maintenance/`](acceptance/maintenance/) shows the shop through a rotation of its encryption key, a change of the webhook key, a second load of the seed, a Vault that does not answer, a payment provider that does not and a payment webhook that is lost. Run it after the main suite, from the same shell:
 
 ```sh
 bddkit run --config acceptance/maintenance/bddkit.maintenance.yaml
