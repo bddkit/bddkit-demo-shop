@@ -1,6 +1,6 @@
 # bddkit demo shop
 
-A small shop that shows what one [bddkit](https://github.com/bddkit/bddkit) scenario can cover: an HTTP API, the letter it sends, and, in separate files, its database and Vault. The shop is an ordinary Rust service (axum, SeaORM, Postgres, Vault transit) with no hooks for tests. It has a read-only product catalog, registration with email confirmation, SRP-6a login and Hawk-signed sessions.
+A small shop that shows what one [bddkit](https://github.com/bddkit/bddkit) scenario can cover: an HTTP API, the letter it sends, and, in separate files, its database and Vault. The shop is an ordinary Rust service (axum, SeaORM, Postgres, Vault transit) with no hooks for tests. It has a read-only product catalog, registration with email confirmation, SRP-6a login and Hawk-signed sessions. A payment provider of its own takes test cards; the shop does not use it yet.
 
 The onboarding scenario, from [`acceptance/shop/sessions.feature`](acceptance/shop/sessions.feature):
 
@@ -13,7 +13,7 @@ The onboarding scenario, from [`acceptance/shop/sessions.feature`](acceptance/sh
     Then the customer sees the profile
 ```
 
-The steps are Gherkin step templates from [`acceptance/steps/`](acceptance/steps/). Behind them the customer registers with an SRP verifier, the code is read from the letter, the login proves the password without sending it, and the profile request is signed with the key that the login agreed on. The files in [`acceptance/internals/`](acceptance/internals/) check that personal data is stored as Vault ciphertexts and what the shop's Vault policy allows and denies.
+The steps are Gherkin step templates from [`acceptance/steps/`](acceptance/steps/). Behind them the customer registers with an SRP verifier, the code is read from the letter, the login proves the password without sending it, and the profile request is signed with the key that the login agreed on. The files in [`acceptance/internals/`](acceptance/internals/) check that personal data is stored as Vault ciphertexts, how the payment provider behaves, and what the Vault policies allow and deny.
 
 ## Run it
 
@@ -21,7 +21,7 @@ You need:
 
 - git, curl and Docker with Compose v2;
 - Linux or macOS on x86_64 or arm64 (the commands do not work on native Windows);
-- the ports 8080, 8025, 8200 and 5432 free on 127.0.0.1.
+- the ports 8080, 8081, 8025, 8200 and 5432 free on 127.0.0.1.
 
 Rust is not needed for this part: the shop is compiled inside Docker, so the first start takes several minutes.
 
@@ -91,6 +91,23 @@ The API takes and returns JSON. An error has the form `{"error": {"code": "…",
 
 A code lives 15 minutes and allows 5 attempts, a started login lives 60 seconds, a session 30 minutes. These values and the addresses of the services are environment variables of the `shop` service in [`compose.yaml`](compose.yaml). [`src/config.rs`](src/config.rs) reads them.
 
+## Payment provider
+
+[`payment-provider/`](payment-provider/) is a second program in the same image, at <http://127.0.0.1:8081>. It keeps payments in memory and answers only the API; there is no payment page. An error has the same form as in the shop's API, except that a body that is not the expected JSON is refused in plain text.
+
+| Request | Access | What it does |
+| --- | --- | --- |
+| `POST /v1/payments` with `reference`, `amount_cents`, `currency` | API secret | 201 with `id`, `status` and `url`; the same `reference` returns the same payment, whatever the other fields say |
+| `GET /v1/payments/{id}` | API secret | the payment, with its `status`: `open`, `processing`, `paid` or `cancelled` |
+| `POST /v1/payments/{id}/cancel` | API secret | 200, also when already cancelled; 409 while a card is processed or after it was paid |
+| `POST /pay/{id}` with `card` | open | 202, the result follows; 409 for a payment that is not open; 422 for an unknown card |
+
+The API secret goes in `Authorization: Bearer <secret>`. The card `4242424242424242` pays; `4000000000000002` is declined and leaves the payment open. The result comes after `PAYMENT_RESULT_DELAY_MS`.
+
+The result is also posted to `PAYMENT_WEBHOOK_URL` as `payment.paid` or `payment.declined` with `id`, `type`, `payment_id`, `reference`, `amount_cents` and `currency`. The header is `Payment-Signature: t=<unix seconds>,v1=<hex>`: HMAC-SHA-256 over `<t>.<raw body>` with the webhook secret as text. Anything but a 2xx is retried for 5 minutes with pauses from 1 to 10 seconds, signed anew each time, and every attempt is one log line. The shop has no webhook route yet, so `docker compose logs payment-provider` shows 404 answers.
+
+Both secrets are in KV v2 at `secret/shop/payment`, fields `api_secret` and `webhook_secret`. The provider reads them before each use. When Vault does not answer or refuses, it goes on with the values it read last; with none, the API answers 503 and a delivery waits for the next attempt.
+
 ## Where to look
 
 Letters: Mailpit at <http://127.0.0.1:8025>. The scenarios read the same letters through its REST API.
@@ -107,7 +124,7 @@ Vault: <http://127.0.0.1:8200>, token `dev-only-token`. For example, the key of 
 docker compose exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=dev-only-token vault vault read transit/keys/shop-pii
 ```
 
-The keys, the policy and the shop's AppRole are set up by [`vault/init.sh`](vault/init.sh) and [`vault/shop-policy.hcl`](vault/shop-policy.hcl).
+The keys, the payment secrets, the policies and the AppRoles of the shop and of the provider are set up by [`vault/init.sh`](vault/init.sh), [`vault/shop-policy.hcl`](vault/shop-policy.hcl) and [`vault/payment-policy.hcl`](vault/payment-policy.hcl). `init.sh` writes the payment secrets only when they are missing, so `up` does not undo a changed key.
 
 Hawk: a request is signed with the `session_id` as the id and the SRP session key, as 64 hex characters, as the key. The payload hash is required, the clock may differ by 60 seconds and a nonce works once. The server side is [`src/sessions.rs`](src/sessions.rs), the steps are [`acceptance/steps/sessions.feature`](acceptance/steps/sessions.feature).
 
