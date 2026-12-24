@@ -54,15 +54,17 @@ jobs:
       - name: bddkit run
         run: bddkit run --config acceptance/bddkit.yaml
 
-      # After the main run: it rotates the key and pauses Vault for the whole stand.
+      # After the main run: it rotates the key, loads the seed again and pauses
+      # Vault for the whole stand.
       - name: bddkit doctor (maintenance)
+        id: maintenance-doctor
         if: ${{ !cancelled() && steps.doctor.outcome == 'success' }}
         run: |
           bddkit doctor --config acceptance/maintenance/bddkit.maintenance.yaml --live | tee doctor.txt
           grep -qx 'no problems found' doctor.txt
       # Also after a failed main run, so one CI run reports both suites.
       - name: bddkit run (maintenance)
-        if: ${{ !cancelled() && steps.doctor.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.maintenance-doctor.outcome == 'success' }}
         run: bddkit run --config acceptance/maintenance/bddkit.maintenance.yaml
       # Again on the same stand: the run must be repeatable.
       - name: bddkit run (maintenance, again)
