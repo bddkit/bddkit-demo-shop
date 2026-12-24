@@ -1,0 +1,16 @@
+@serial(maintenance)
+Feature: The seed loaded again
+
+  `shop migrate --seed` runs at every start of the stand. It brings the catalog up to date and leaves the stock of a variant that is already there.
+
+  Scenario: Sold stock is not put back
+    The stock of one variant is changed in the database, then the seed is loaded again.
+
+    When I extract "stock" from "product_variants" with "sku: BK-035" as "seeded_stock"
+    And I update "product_variants" with "stock: 1234" where "sku: BK-035"
+    And I run the command "docker compose exec -T shop shop migrate --seed"
+    Then the command exit code is 0
+    And the command output matches "200 products seeded"
+    And I should have "product_variants" with "sku: BK-035, stock: 1234"
+    # Back to what it was, for the next run.
+    And I update "product_variants" with "stock: <<seeded_stock>>" where "sku: BK-035"
