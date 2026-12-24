@@ -295,6 +295,26 @@ async fn a_decline_is_recorded_and_the_order_stays_open() {
     assert!(stand.letters().await.is_empty());
 }
 
+#[tokio::test]
+async fn a_repeated_decline_changes_nothing() {
+    let stand = Stand::new().await;
+    let order = stand.order().await;
+    let first = event("payment.declined", &order, 5490);
+    let mut second = first.clone();
+    second["id"] = json!("evt-2");
+    let (first, second) = (first.to_string(), second.to_string());
+    let mut times = Vec::new();
+    // The first again after the second: a late retry of an older decline.
+    for body in [&first, &first, &second, &first] {
+        assert_eq!(stand.send(body).await, ok());
+        times.push(stand.state(&order).await.2);
+    }
+    assert!(times[0].is_some());
+    assert_eq!(times[1], times[0]);
+    assert_ne!(times[2], times[1]);
+    assert_eq!(times[3], times[2]);
+}
+
 /// What the stand-in provider holds, by payment id. A payment it does not know
 /// is one it has not yet been told about here.
 type Reports = Arc<Mutex<HashMap<String, Value>>>;
