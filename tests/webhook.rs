@@ -1,15 +1,24 @@
-//! The payment webhook where a scenario cannot reach: the same event at the same
-//! time, and closed orders written straight into the database. Needs the stand's
-//! Postgres, migrated, and Vault. A stand-in takes the letters.
+//! The payment webhook and the reconciliation where a scenario cannot reach: the
+//! same payment at the same time, and orders written straight into the database.
+//! Needs the stand's Postgres, migrated, and Vault. A stand-in takes the
+//! letters.
 
 mod common;
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use common::{database_url, register, spawn, stand_config, webhook_secret};
-use sea_orm::{ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
+use axum::extract::Path;
+use axum::http::StatusCode;
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use common::{Scratch, register, spawn, stand_config, webhook_secret};
+use sea_orm::{
+    ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement, TransactionTrait,
+};
 use serde_json::{Value, json};
+use shop::config::ServeConfig;
 use shop::vault::Vault;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
@@ -70,8 +79,12 @@ struct Order {
 
 impl Stand {
     async fn new() -> Self {
+        Self::over(stand_config().await).await.0
+    }
+
+    /// A shop of `config`, and the configuration it got.
+    async fn over(mut config: ServeConfig) -> (Self, ServeConfig) {
         let (smtp_url, letters) = mail().await;
-        let mut config = stand_config().await;
         config.smtp_url = smtp_url;
         let limit = Duration::from_secs(5);
         let vault = Vault::new(
@@ -81,13 +94,16 @@ impl Stand {
             limit,
         )
         .unwrap();
-        Self {
+        let stand = Self {
             shop: spawn(shop::app(&config).await.unwrap()).await,
-            db: Database::connect(database_url()).await.unwrap(),
+            db: Database::connect(config.database_url.clone())
+                .await
+                .unwrap(),
             vault,
             secret: webhook_secret(&config.vault_addr).await,
             letters,
-        }
+        };
+        (stand, config)
     }
 
     /// Written to the database: placing it is the matter of `tests/orders.rs`.
@@ -277,4 +293,138 @@ async fn a_decline_is_recorded_and_the_order_stays_open() {
     assert_eq!((status.as_str(), paid_at), ("awaiting_payment", None));
     assert!(declined.is_some());
     assert!(stand.letters().await.is_empty());
+}
+
+/// What the stand-in provider holds, by payment id. A payment it does not know
+/// is one it has not yet been told about here.
+type Reports = Arc<Mutex<HashMap<String, Value>>>;
+
+/// A shop whose provider refuses every close and reports what `Reports` holds.
+/// On a database of its own: the stand's shop would end an overdue order of the
+/// stand-in, whose payment its provider does not know.
+async fn overdue_stand() -> (Arc<Stand>, ServeConfig, Reports, Scratch) {
+    let reports = Reports::default();
+    let known = Arc::clone(&reports);
+    let router = Router::new()
+        .route(
+            "/v1/payments/{id}/cancel",
+            post(async || StatusCode::CONFLICT),
+        )
+        .route(
+            "/v1/payments/{id}",
+            get(async move |Path(id): Path<String>| {
+                let report = known.lock().unwrap().get(&id).cloned();
+                report.map(Json).ok_or(StatusCode::INTERNAL_SERVER_ERROR)
+            }),
+        );
+    let scratch = Scratch::new("reconcile").await;
+    let mut config = stand_config().await;
+    config.payment_url = format!("http://{}", spawn(router).await);
+    config.database_url.clone_from(&scratch.url);
+    let (stand, config) = Stand::over(config).await;
+    (Arc::new(stand), config, reports, scratch)
+}
+
+impl Stand {
+    /// An order past its deadline, `seconds` ago.
+    async fn overdue(&self, seconds: u32) -> Order {
+        let order = self.order().await;
+        let sql = format!(
+            "UPDATE orders SET expires_at = now() - interval '{seconds} seconds' WHERE id = '{}'",
+            order.id
+        );
+        self.db.execute_unprepared(&sql).await.unwrap();
+        order
+    }
+}
+
+fn report(order: &Order, status: &str, amount_cents: i64, currency: &str) -> Value {
+    json!({
+        "id": order.payment_id,
+        "reference": order.id,
+        "amount_cents": amount_cents,
+        "currency": currency,
+        "status": status,
+    })
+}
+
+#[tokio::test]
+async fn a_reported_payment_pays_the_order_only_when_it_is_paid_and_matches() {
+    let (stand, config, reports, scratch) = overdue_stand().await;
+    // The earlier deadline: what is wrong with it does not hold up the next.
+    let wrong = stand.overdue(20).await;
+    let order = stand.overdue(10).await;
+    let tell = |of: &Order, report: Value| {
+        let payment = of.payment_id.clone();
+        reports.lock().unwrap().insert(payment, report);
+    };
+    let waiting = ("awaiting_payment".to_owned(), None, None);
+
+    // The provider cannot be read, then it is still processing.
+    shop::expire(&config).await.unwrap();
+    tell(&order, report(&order, "processing", 5490, "EUR"));
+    for (amount, currency) in [(5489, "EUR"), (5490, "USD")] {
+        tell(&wrong, report(&wrong, "paid", amount, currency));
+        shop::expire(&config).await.unwrap();
+        assert_eq!(stand.state(&wrong).await, waiting);
+        assert_eq!(stand.state(&order).await, waiting);
+    }
+    assert!(stand.letters().await.is_empty());
+
+    tell(&order, report(&order, "paid", 5490, "EUR"));
+    for _ in 0..2 {
+        shop::expire(&config).await.unwrap();
+    }
+    let (status, paid_at, _) = stand.state(&order).await;
+    assert_eq!(status, "paid");
+    assert!(paid_at.is_some());
+    assert_eq!(stand.state(&wrong).await, waiting);
+    let letters = stand.letters().await;
+    assert_eq!(letters.len(), 1, "{letters:?}");
+    assert!(letters[0].contains(&order.id), "{}", letters[0]);
+    scratch.drop().await;
+}
+
+/// How many connections to the database of `db` wait for a lock.
+async fn blocked(db: &DatabaseConnection) -> i64 {
+    let sql = "SELECT count(*) AS n FROM pg_stat_activity
+         WHERE datname = current_database() AND wait_event_type = 'Lock'";
+    let statement = Statement::from_string(DbBackend::Postgres, sql);
+    let row = db.query_one_raw(statement).await.unwrap().unwrap();
+    row.try_get("", "n").unwrap()
+}
+
+/// The order is locked until both have read it as waiting and want to pay it.
+#[tokio::test]
+async fn the_webhook_and_the_reconciliation_at_once_give_one_letter() {
+    let (stand, config, reports, scratch) = overdue_stand().await;
+    let order = stand.overdue(10).await;
+    let paid = report(&order, "paid", 5490, "EUR");
+    reports
+        .lock()
+        .unwrap()
+        .insert(order.payment_id.clone(), paid);
+    let body = event("payment.paid", &order, 5490).to_string();
+
+    let lock = stand.db.begin().await.unwrap();
+    let sql = format!("SELECT 1 FROM orders WHERE id = '{}' FOR UPDATE", order.id);
+    lock.execute_unprepared(&sql).await.unwrap();
+    let release = async {
+        // Well within the shop's time limit of a statement.
+        tokio::time::timeout(Duration::from_secs(3), async {
+            while blocked(&stand.db).await < 2 {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("the webhook and the reconciliation both wait for the order");
+        lock.commit().await.unwrap();
+    };
+    let (expired, webhook, ()) = tokio::join!(shop::expire(&config), stand.send(&body), release);
+    expired.unwrap();
+    assert_eq!(webhook, ok());
+    assert_eq!(stand.state(&order).await.0, "paid");
+    let letters = stand.letters().await;
+    assert_eq!(letters.len(), 1, "{letters:?}");
+    scratch.drop().await;
 }

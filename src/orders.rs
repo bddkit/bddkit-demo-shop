@@ -6,7 +6,8 @@
 //!
 //! An order ends without a payment by the customer's cancel or at its deadline.
 //! Both close the payment at the provider first, and only then change the status
-//! and return the stock.
+//! and return the stock. A payment the provider does not close at the deadline is
+//! asked for: a paid one pays the order, so a lost webhook is made good.
 
 use axum::Json;
 use axum::extract::rejection::PathRejection;
@@ -429,7 +430,12 @@ impl AppState {
             match self.payments.cancel(&secrets.api_secret, &payment).await {
                 // A failure is logged by `query`.
                 Closing::Closed => drop(self.query(end(&self.db, &id, "expired")).await),
-                Closing::NotOpen => {}
+                // A failure does not hold up the other orders.
+                Closing::NotOpen => {
+                    if self.reconcile(&secrets.api_secret, &payment).await.is_err() {
+                        eprintln!("order {id}: payment {payment} not reconciled");
+                    }
+                }
                 // ponytail: taken to be the provider, not this payment: the others
                 // would get the same. Go on to the next if one payment can fail alone.
                 Closing::Unavailable => return,
