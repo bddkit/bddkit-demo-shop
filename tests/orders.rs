@@ -11,9 +11,13 @@ use axum::extract::Path;
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
 use axum::{Json, Router};
-use common::{Session, confirm, database_url, login, register, request, spawn, stand_config};
+use common::{
+    Scratch, Session, confirm, database_url, login, register, request, spawn, stand_config,
+    webhook_secret,
+};
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
 use serde_json::{Value, json};
+use shop::config::ServeConfig;
 use uuid::Uuid;
 
 const ADDRESS: &str = r#"{"address":{"recipient":"Ada","line1":"1 Street","city":"Riga","postcode":"LV-1010","country":"LV"}}"#;
@@ -24,10 +28,17 @@ struct Provider {
     created: Mutex<Vec<String>>,
     cancelled: Mutex<Vec<String>>,
     meanwhile: Mutex<Option<String>>,
+    /// The answer to a cancel, 200 when unset.
+    closing: Mutex<Option<StatusCode>>,
 }
 
 /// A shop over the stand whose payment provider is the stand-in.
 async fn shop() -> (String, Arc<Provider>) {
+    let (shop, provider, _) = shop_with_config().await;
+    (shop, provider)
+}
+
+async fn shop_with_config() -> (String, Arc<Provider>, ServeConfig) {
     let provider = Arc::new(Provider::default());
     let (creates, cancels) = (Arc::clone(&provider), Arc::clone(&provider));
     let router = Router::new()
@@ -51,12 +62,16 @@ async fn shop() -> (String, Arc<Provider>) {
         .route(
             "/v1/payments/{id}/cancel",
             post(async move |Path(id): Path<String>| {
+                // Long enough for a cancel and an expiry to both get here.
+                tokio::time::sleep(Duration::from_millis(100)).await;
                 cancels.cancelled.lock().unwrap().push(id);
+                cancels.closing.lock().unwrap().unwrap_or(StatusCode::OK)
             }),
         );
     let mut config = stand_config().await;
     config.payment_url = format!("http://{}", spawn(router).await);
-    (spawn(shop::app(&config).await.unwrap()).await, provider)
+    let shop = spawn(shop::app(&config).await.unwrap()).await;
+    (shop, provider, config)
 }
 
 async fn db() -> DatabaseConnection {
@@ -267,4 +282,161 @@ async fn what_an_order_refuses() {
         .await
         .unwrap();
     assert_eq!(unsigned.status(), 401);
+}
+
+async fn text(sql: String) -> String {
+    let statement = Statement::from_string(DbBackend::Postgres, sql);
+    let row = db().await.query_one_raw(statement).await.unwrap().unwrap();
+    row.try_get("", "t").unwrap()
+}
+
+async fn status_of(order: &str) -> String {
+    text(format!(
+        "SELECT status AS t FROM orders WHERE id = '{order}'"
+    ))
+    .await
+}
+
+/// An order of 2 of a variant of its own, of which 3 are left: the variant and
+/// the order's id.
+async fn placed(session: &Session) -> (String, String) {
+    let sku = variant(5).await;
+    put(session, &sku, 2).await;
+    let (status, answer) = order(session).await;
+    assert_eq!(status, 201, "{answer}");
+    (sku, answer["id"].as_str().unwrap().to_owned())
+}
+
+async fn cancel(session: &Session, order: &str) -> (u16, Value) {
+    signed(session, "POST", &format!("orders/{order}/cancel"), "").await
+}
+
+/// The stand's own shop expires too and may win; the stock comes back once
+/// whoever does.
+#[tokio::test]
+async fn a_cancel_and_an_expiry_at_once_return_the_stock_once() {
+    let (shop, _, config) = shop_with_config().await;
+    let (_, session) = customer(&shop).await;
+    for _ in 0..5 {
+        let (sku, id) = placed(&session).await;
+        execute(&format!(
+            "UPDATE orders SET expires_at = now() - interval '1 second' WHERE id = '{id}'"
+        ))
+        .await;
+        let (answer, expired) = tokio::join!(cancel(&session, &id), shop::expire(&config));
+        expired.unwrap();
+        match status_of(&id).await.as_str() {
+            "cancelled" => assert_eq!(answer.0, 200, "{}", answer.1),
+            "expired" => assert_eq!(code(&answer), (409, "order_not_open")),
+            status => panic!("{status}"),
+        }
+        assert_eq!(stock(&sku).await, 5);
+        forget(&sku).await;
+    }
+}
+
+#[tokio::test]
+async fn a_cancel_of_a_paid_payment_leaves_the_order_to_the_webhook() {
+    let (shop, provider, config) = shop_with_config().await;
+    let (_, session) = customer(&shop).await;
+    let (sku, id) = placed(&session).await;
+
+    for (closing, expected) in [
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            (503, "payment_unavailable"),
+        ),
+        (StatusCode::CONFLICT, (409, "order_not_open")),
+    ] {
+        *provider.closing.lock().unwrap() = Some(closing);
+        let answer = cancel(&session, &id).await;
+        assert_eq!(code(&answer), expected, "{}", answer.1);
+        assert_eq!(status_of(&id).await, "awaiting_payment");
+        assert_eq!(stock(&sku).await, 3);
+    }
+
+    let payment = text(format!(
+        "SELECT payment_id AS t FROM orders WHERE id = '{id}'"
+    ))
+    .await;
+    let body = json!({
+        "id": "evt-1",
+        "type": "payment.paid",
+        "payment_id": payment,
+        "reference": id,
+        "amount_cents": 10000,
+        "currency": "EUR",
+    })
+    .to_string();
+    let secret = webhook_secret(&config.vault_addr).await;
+    let signature = payment_provider::signature(&secret, common::now(), &body);
+    let webhook = reqwest::Client::new()
+        .post(format!("http://{shop}/webhooks/payment"))
+        .header("Payment-Signature", signature)
+        .body(body)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(webhook.status(), 200);
+    assert_eq!(status_of(&id).await, "paid");
+    assert_eq!(stock(&sku).await, 3);
+    forget(&sku).await;
+}
+
+/// On a database of its own: the stand's shop would end an overdue order of the
+/// stand-in, whose payment its provider does not know.
+#[tokio::test]
+async fn an_expiry_ends_an_order_only_when_its_payment_is_closed() {
+    let scratch = Scratch::new("expiry").await;
+    shop::seed::load(&scratch.db).await.unwrap();
+    let (_, provider, mut config) = shop_with_config().await;
+    config.database_url.clone_from(&scratch.url);
+    let (customer, id) = (Uuid::now_v7(), Uuid::now_v7());
+    scratch
+        .db
+        .execute_unprepared(&format!(
+            "INSERT INTO customers (id, email_hmac, email_enc, name_enc, phone_enc, srp_salt,
+                 srp_verifier_enc, status)
+             VALUES ('{customer}', 'x', 'x', 'x', 'x', '00', 'x', 'confirmed');
+             INSERT INTO orders (id, customer_id, status, address_enc, items_cents,
+                 delivery_cents, total_cents, vat_cents, currency, payment_id, payment_url,
+                 expires_at)
+             VALUES ('{id}', '{customer}', 'awaiting_payment', 'x', 10000, 0, 10000, 1736,
+                 'EUR', 'payment', 'http://pay', now() - interval '1 second');
+             INSERT INTO order_items (order_id, sku, name, price_cents, quantity)
+             VALUES ('{id}', 'BK-035', 'Zephyr Handbook', 5000, 2);
+             UPDATE product_variants SET stock = 3 WHERE sku = 'BK-035'"
+        ))
+        .await
+        .unwrap();
+    let state = async || {
+        let row = scratch
+            .db
+            .query_one_raw(Statement::from_string(
+                DbBackend::Postgres,
+                "SELECT o.status, v.stock FROM orders o, product_variants v
+                 WHERE v.sku = 'BK-035'",
+            ))
+            .await
+            .unwrap()
+            .unwrap();
+        (
+            row.try_get::<String>("", "status").unwrap(),
+            row.try_get::<i32>("", "stock").unwrap(),
+        )
+    };
+
+    for (closing, status, stock) in [
+        (StatusCode::CONFLICT, "awaiting_payment", 3),
+        (StatusCode::INTERNAL_SERVER_ERROR, "awaiting_payment", 3),
+        (StatusCode::OK, "expired", 5),
+        // Once: an ended order is not looked at again.
+        (StatusCode::OK, "expired", 5),
+    ] {
+        *provider.closing.lock().unwrap() = Some(closing);
+        shop::expire(&config).await.unwrap();
+        assert_eq!(state().await, (status.to_owned(), stock), "{closing}");
+    }
+    assert_eq!(provider.cancelled.lock().unwrap().len(), 3);
+    scratch.drop().await;
 }

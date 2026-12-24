@@ -93,6 +93,8 @@ pub struct ServeConfig {
     pub order_ttl: Duration,
     /// How far the time of a webhook signature may be from the shop's clock.
     pub webhook_tolerance: Duration,
+    /// The pause between two passes of the expiry of orders.
+    pub expiry_interval: Duration,
 }
 
 impl ServeConfig {
@@ -130,6 +132,7 @@ impl ServeConfig {
         let secret_ttl = seconds(env, "SHOP_SECRET_TTL_SECS")?;
         let order_ttl = seconds(env, "SHOP_ORDER_TTL_SECS")?;
         let webhook_tolerance = seconds(env, "SHOP_WEBHOOK_TOLERANCE_SECS")?;
+        let expiry_interval = seconds(env, "SHOP_EXPIRY_INTERVAL_SECS")?;
         Ok(Self {
             listen,
             database_url,
@@ -146,6 +149,7 @@ impl ServeConfig {
             secret_ttl,
             order_ttl,
             webhook_tolerance,
+            expiry_interval,
         })
     }
 }
@@ -196,7 +200,7 @@ fn url(
 mod tests {
     use super::*;
 
-    const GOOD: [(&str, &str); 15] = [
+    const GOOD: [(&str, &str); 16] = [
         ("SHOP_LISTEN_ADDR", "127.0.0.1:8080"),
         ("DATABASE_URL", "postgres://shop:hunter2@db/shop"),
         ("VAULT_ADDR", "http://vault:8200/"),
@@ -212,6 +216,7 @@ mod tests {
         ("SHOP_SECRET_TTL_SECS", "5"),
         ("SHOP_ORDER_TTL_SECS", "900"),
         ("SHOP_WEBHOOK_TOLERANCE_SECS", "300"),
+        ("SHOP_EXPIRY_INTERVAL_SECS", "1"),
     ];
 
     fn read_with(name: &str, value: Option<&str>) -> Result<ServeConfig, ConfigError> {
@@ -238,6 +243,7 @@ mod tests {
         assert_eq!(config.secret_ttl, Duration::from_secs(5));
         assert_eq!(config.order_ttl, Duration::from_secs(900));
         assert_eq!(config.webhook_tolerance, Duration::from_secs(300));
+        assert_eq!(config.expiry_interval, Duration::from_secs(1));
     }
 
     #[test]
@@ -276,6 +282,7 @@ mod tests {
             ("SHOP_SECRET_TTL_SECS", "0"),
             ("SHOP_ORDER_TTL_SECS", "15m"),
             ("SHOP_WEBHOOK_TOLERANCE_SECS", "0"),
+            ("SHOP_EXPIRY_INTERVAL_SECS", "0"),
         ];
         for (name, value) in cases {
             let error = read_with(name, Some(value)).err().unwrap().to_string();

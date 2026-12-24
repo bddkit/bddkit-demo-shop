@@ -8,7 +8,7 @@ use std::time::Duration;
 use axum::http::StatusCode;
 use reqwest::redirect::Policy;
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use crate::error::ApiError;
@@ -19,6 +19,24 @@ pub struct Payment {
     pub id: String,
     /// Where the customer pays.
     pub url: String,
+}
+
+pub(crate) fn unavailable() -> ApiError {
+    ApiError::new(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "payment_unavailable",
+        "the payment provider is unavailable",
+    )
+}
+
+/// What the provider said to closing a payment.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Closing {
+    /// It takes no card, now or already before.
+    Closed,
+    /// A card is being processed or it was paid: the webhook decides.
+    NotOpen,
+    Unavailable,
 }
 
 pub struct Payments {
@@ -88,26 +106,40 @@ impl Payments {
         };
         answer.await.map_err(|error| {
             eprintln!("payment: create: {:?}", error.without_url());
-            ApiError::new(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "payment_unavailable",
-                "the payment provider is unavailable",
-            )
+            unavailable()
         })
     }
 
-    /// Closes a payment no order was made for. A failure is logged only: nobody
-    /// was told where to pay it.
-    pub async fn close(&self, secret: &str, id: &str) {
-        let closed = self
+    /// Closes a payment, which may be closed already. A payment the provider
+    /// does not know, after a restart of it, can take no card either.
+    pub async fn cancel(&self, secret: &str, id: &str) -> Closing {
+        let answer = self
             .http
             .post(format!("{}/v1/payments/{id}/cancel", self.url))
             .bearer_auth(secret)
             .send()
-            .await
-            .and_then(reqwest::Response::error_for_status);
-        if let Err(error) = closed {
-            eprintln!("payment {id}: not closed: {:?}", error.without_url());
+            .await;
+        let answer = match answer {
+            Ok(answer) => answer,
+            Err(error) => {
+                eprintln!("payment {id}: not closed: {:?}", error.without_url());
+                return Closing::Unavailable;
+            }
+        };
+        match answer.status() {
+            status if status.is_success() => Closing::Closed,
+            StatusCode::CONFLICT => Closing::NotOpen,
+            status => {
+                // The code, not the status alone: a wrong URL is a 404 too.
+                if status == StatusCode::NOT_FOUND
+                    && let Ok(body) = answer.json::<Value>().await
+                    && body["error"]["code"] == "not_found"
+                {
+                    return Closing::Closed;
+                }
+                eprintln!("payment {id}: not closed: {status}");
+                Closing::Unavailable
+            }
         }
     }
 }
@@ -123,6 +155,40 @@ mod tests {
     use super::*;
 
     const TTL: Duration = Duration::from_millis(200);
+
+    #[tokio::test]
+    async fn only_an_answer_about_the_payment_closes_it() {
+        let gone = json!({"error": {"code": "not_found"}});
+        let router = Router::new().route(
+            "/v1/payments/{id}/cancel",
+            post(
+                async move |axum::extract::Path(id): axum::extract::Path<String>| match id.as_str()
+                {
+                    "open" => (StatusCode::OK, String::new()),
+                    "paid" => (StatusCode::CONFLICT, String::new()),
+                    "forgotten" => (StatusCode::NOT_FOUND, gone.to_string()),
+                    "no-route" => (StatusCode::NOT_FOUND, String::new()),
+                    _ => (StatusCode::INTERNAL_SERVER_ERROR, String::new()),
+                },
+            ),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        let limit = Duration::from_secs(5);
+        let payments = Payments::new(&address, TTL, limit).unwrap();
+        for (id, closing) in [
+            ("open", Closing::Closed),
+            ("paid", Closing::NotOpen),
+            ("forgotten", Closing::Closed),
+            ("no-route", Closing::Unavailable),
+            ("broken", Closing::Unavailable),
+        ] {
+            assert_eq!(payments.cancel("secret", id).await, closing, "{id}");
+        }
+        let silent = Payments::new("http://127.0.0.1:1", TTL, limit).unwrap();
+        assert_eq!(silent.cancel("secret", "open").await, Closing::Unavailable);
+    }
 
     #[tokio::test]
     async fn the_secrets_are_read_again_after_their_lifetime_and_never_used_past_it() {

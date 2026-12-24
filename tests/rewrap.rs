@@ -13,47 +13,14 @@ use axum::routing::{get, post};
 use axum::{Json, Router, http::StatusCode};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use common::{database_url, spawn, stand_config};
-use migration::{Migrator, MigratorTrait};
-use sea_orm::{ConnectionTrait, Database, DatabaseConnection};
+use common::{Scratch, spawn, stand_config};
+use sea_orm::ConnectionTrait;
 use serde_json::{Value, json};
 use shop::vault::Vault;
 
 const COLUMNS: [&str; 4] = ["email_enc", "name_enc", "phone_enc", "srp_verifier_enc"];
 
-/// A migrated database that only one test uses.
-struct Scratch {
-    name: String,
-    url: String,
-    db: DatabaseConnection,
-}
-
 impl Scratch {
-    async fn new() -> Self {
-        // Unique among the tests that run in parallel.
-        let name = format!("rewrap_{}", uuid::Uuid::now_v7().simple());
-        let admin = Database::connect(database_url()).await.unwrap();
-        admin
-            .execute_unprepared(&format!("CREATE DATABASE {name}"))
-            .await
-            .unwrap();
-        let mut url = reqwest::Url::parse(&database_url()).unwrap();
-        url.set_path(&name);
-        let url = url.to_string();
-        let db = Database::connect(url.clone()).await.unwrap();
-        Migrator::up(&db, None).await.unwrap();
-        Self { name, url, db }
-    }
-
-    async fn drop(self) {
-        self.db.close().await.unwrap();
-        let admin = Database::connect(database_url()).await.unwrap();
-        admin
-            .execute_unprepared(&format!("DROP DATABASE {} WITH (FORCE)", self.name))
-            .await
-            .unwrap();
-    }
-
     /// Stores a customer with these four ciphertexts.
     async fn insert(&self, id: &str, values: &[String; 4]) {
         let [email, name, phone, verifier] = values;
@@ -115,7 +82,7 @@ fn id(n: u32) -> String {
 async fn every_older_row_is_rewrapped_and_a_repeat_finds_nothing() {
     // More rows than the command reads at once.
     const OLD: u32 = 101;
-    let scratch = Scratch::new().await;
+    let scratch = Scratch::new("rewrap").await;
     let address = stand_config().await.vault_addr;
     let limit = std::time::Duration::from_secs(5);
     let vault = Vault::new(&address, "shop-dev-role-id", "shop-dev-secret-id", limit).unwrap();
@@ -228,7 +195,7 @@ where
 
 #[tokio::test]
 async fn a_row_changed_since_it_was_read_is_not_overwritten() {
-    let scratch = Scratch::new().await;
+    let scratch = Scratch::new("rewrap").await;
     for n in [1, 2] {
         scratch.insert(&id(n), &old(n)).await;
     }
@@ -265,7 +232,7 @@ async fn a_row_changed_since_it_was_read_is_not_overwritten() {
 
 #[tokio::test]
 async fn a_failure_exits_non_zero_and_a_repeat_finishes_the_work() {
-    let scratch = Scratch::new().await;
+    let scratch = Scratch::new("rewrap").await;
     for n in [1, 2] {
         scratch.insert(&id(n), &old(n)).await;
     }
