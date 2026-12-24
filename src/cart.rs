@@ -27,7 +27,7 @@ const FREE_DELIVERY_FROM_CENTS: i64 = 10_000;
 /// The one currency of the seed.
 const CURRENCY: &str = "EUR";
 
-#[derive(PartialEq, Serialize)]
+#[derive(PartialEq, Deserialize, Serialize)]
 pub struct Item {
     pub sku: String,
     pub name: String,

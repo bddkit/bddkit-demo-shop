@@ -54,6 +54,7 @@ pub async fn shop(postgres: &str, vault: &str) -> String {
         payment_url: "http://127.0.0.1:1".to_owned(),
         secret_ttl: Duration::from_secs(5),
         order_ttl: Duration::from_secs(900),
+        webhook_tolerance: Duration::from_secs(300),
     };
     spawn(shop::app(&config).await.unwrap()).await
 }
@@ -84,6 +85,7 @@ pub async fn stand_config() -> ServeConfig {
         payment_url: "http://127.0.0.1:1".to_owned(),
         secret_ttl: Duration::from_secs(5),
         order_ttl: Duration::from_secs(900),
+        webhook_tolerance: Duration::from_secs(300),
     }
 }
 

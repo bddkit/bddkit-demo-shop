@@ -48,6 +48,15 @@ impl From<VaultError> for ApiError {
     }
 }
 
+/// What the shop and the payment provider share.
+#[derive(Clone)]
+pub struct PaymentSecrets {
+    /// The shop sends it to the provider.
+    pub api_secret: String,
+    /// The provider signs its webhooks with it.
+    pub webhook_secret: String,
+}
+
 /// A token and what is needed to renew it.
 struct Session {
     token: String,
@@ -132,11 +141,14 @@ impl Vault {
         number(&answer, &path, "/data/latest_version")
     }
 
-    /// The API secret the shop sends to the payment provider.
-    pub async fn payment_api_secret(&self) -> Result<String, VaultError> {
+    /// The two secrets shared with the payment provider, from one read.
+    pub async fn payment_secrets(&self) -> Result<PaymentSecrets, VaultError> {
         let path = "secret/data/shop/payment";
         let answer = self.call(Method::GET, path, None).await?;
-        string(&answer, path, "/data/data/api_secret")
+        Ok(PaymentSecrets {
+            api_secret: string(&answer, path, "/data/data/api_secret")?,
+            webhook_secret: string(&answer, path, "/data/data/webhook_secret")?,
+        })
     }
 
     /// What an address is looked up by, in any letter case.

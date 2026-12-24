@@ -12,6 +12,7 @@ pub mod pii;
 pub mod seed;
 mod sessions;
 pub mod vault;
+mod webhook;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -48,6 +49,7 @@ struct AppState {
     sessions: Arc<Sessions>,
     payments: Arc<Payments>,
     order_ttl: Duration,
+    webhook_tolerance: Duration,
 }
 
 /// Builds the router. The database pool connects on first use, so the shop
@@ -79,6 +81,7 @@ pub async fn app(config: &ServeConfig) -> Result<Router, Box<dyn std::error::Err
             config.upstream_timeout,
         )?),
         order_ttl: config.order_ttl,
+        webhook_tolerance: config.webhook_tolerance,
     };
     Ok(Router::new()
         .route("/healthz", get(health::healthz))
@@ -100,6 +103,8 @@ pub async fn app(config: &ServeConfig) -> Result<Router, Box<dyn std::error::Err
         .route("/api/v1/cart/merge", post(cart::merge))
         .route("/api/v1/orders", get(orders::list).post(orders::place))
         .route("/api/v1/orders/{id}", get(orders::show))
+        // Outside the API: only the payment provider calls it.
+        .route("/webhooks/payment", post(webhook::payment))
         .fallback(async || ApiError::new(StatusCode::NOT_FOUND, "not_found", "no such route"))
         .method_not_allowed_fallback(async || {
             ApiError::new(

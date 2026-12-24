@@ -1,5 +1,5 @@
-//! The shop's side of the payment provider. The API secret comes from Vault KV
-//! and is cached for `SHOP_SECRET_TTL_SECS`; an old value is never used past
+//! The shop's side of the payment provider. The secrets shared with it come from
+//! Vault KV and are cached for `SHOP_SECRET_TTL_SECS`; an old value is never used past
 //! that. No log line repeats a secret or a response body.
 
 use std::sync::{Mutex, PoisonError};
@@ -12,7 +12,7 @@ use serde_json::json;
 use tokio::time::Instant;
 
 use crate::error::ApiError;
-use crate::vault::{Vault, VaultError};
+use crate::vault::{PaymentSecrets, Vault, VaultError};
 
 #[derive(Deserialize)]
 pub struct Payment {
@@ -26,8 +26,8 @@ pub struct Payments {
     /// Without a trailing slash.
     url: String,
     ttl: Duration,
-    /// The API secret and when it was asked for.
-    secret: Mutex<Option<(Instant, String)>>,
+    /// The secrets and when they were asked for.
+    secrets: Mutex<Option<(Instant, PaymentSecrets)>>,
 }
 
 impl Payments {
@@ -39,26 +39,26 @@ impl Payments {
                 .build()?,
             url: url.to_owned(),
             ttl,
-            secret: Mutex::new(None),
+            secrets: Mutex::new(None),
         })
     }
 
-    pub async fn api_secret(&self, vault: &Vault) -> Result<String, VaultError> {
+    pub async fn secrets(&self, vault: &Vault) -> Result<PaymentSecrets, VaultError> {
         // Not held over the read: a silent Vault would queue every request.
         let cached = self.cache().clone();
         let asked = Instant::now();
-        if let Some((read, secret)) = cached
+        if let Some((read, secrets)) = cached
             && asked < read + self.ttl
         {
-            return Ok(secret);
+            return Ok(secrets);
         }
-        let secret = vault.payment_api_secret().await?;
-        *self.cache() = Some((asked, secret.clone()));
-        Ok(secret)
+        let secrets = vault.payment_secrets().await?;
+        *self.cache() = Some((asked, secrets.clone()));
+        Ok(secrets)
     }
 
-    fn cache(&self) -> std::sync::MutexGuard<'_, Option<(Instant, String)>> {
-        self.secret.lock().unwrap_or_else(PoisonError::into_inner)
+    fn cache(&self) -> std::sync::MutexGuard<'_, Option<(Instant, PaymentSecrets)>> {
+        self.secrets.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// A payment of `amount_cents`; the provider answers the same one for the
@@ -125,7 +125,7 @@ mod tests {
     const TTL: Duration = Duration::from_millis(200);
 
     #[tokio::test]
-    async fn the_secret_is_read_again_after_its_lifetime_and_never_used_past_it() {
+    async fn the_secrets_are_read_again_after_their_lifetime_and_never_used_past_it() {
         // The value of read `n`; the third read and later fail.
         let reads = Arc::new(AtomicU32::new(0));
         let count = Arc::clone(&reads);
@@ -135,9 +135,10 @@ mod tests {
             .route(
                 "/v1/secret/data/shop/payment",
                 get(async move || match count.fetch_add(1, Ordering::SeqCst) {
-                    n @ 0..2 => Ok(Json(
-                        json!({"data": {"data": {"api_secret": n.to_string()}}}),
-                    )),
+                    n @ 0..2 => Ok(Json(json!({"data": {"data": {
+                        "api_secret": n.to_string(),
+                        "webhook_secret": format!("hook-{n}"),
+                    }}}))),
                     _ => Err(StatusCode::INTERNAL_SERVER_ERROR),
                 }),
             );
@@ -148,12 +149,17 @@ mod tests {
         let vault = Vault::new(&address, "role", "secret", limit).unwrap();
         let payments = Payments::new("http://provider", TTL, limit).unwrap();
 
-        assert_eq!(payments.api_secret(&vault).await.unwrap(), "0");
-        assert_eq!(payments.api_secret(&vault).await.unwrap(), "0");
+        let read = async || {
+            let secrets = payments.secrets(&vault).await;
+            secrets.map(|s| (s.api_secret, s.webhook_secret))
+        };
+        let pair = |n: &str| (n.to_owned(), format!("hook-{n}"));
+        assert_eq!(read().await.unwrap(), pair("0"));
+        assert_eq!(read().await.unwrap(), pair("0"));
         assert_eq!(reads.load(Ordering::SeqCst), 1);
         tokio::time::sleep(TTL).await;
-        assert_eq!(payments.api_secret(&vault).await.unwrap(), "1");
+        assert_eq!(read().await.unwrap(), pair("1"));
         tokio::time::sleep(TTL).await;
-        assert!(payments.api_secret(&vault).await.is_err());
+        assert!(read().await.is_err());
     }
 }

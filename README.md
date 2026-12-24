@@ -36,7 +36,7 @@ bddkit run --config acceptance/bddkit.yaml
 
 A green run ends with `failed: 0` and exit code 0.
 
-[`acceptance/install-bddkit.sh`](acceptance/install-bddkit.sh) installs bddkit 0.8.1 into `~/.local/bin`, replacing a `bddkit` that is already there, and the plugins `api` 0.2.1, `db` 0.1.1, `vault` 0.2.1 and `exec` 0.5.0 for your user. In a terminal, bddkit may ask once after a run whether to send anonymous usage counts. Either answer works.
+[`acceptance/install-bddkit.sh`](acceptance/install-bddkit.sh) installs bddkit 0.8.2 into `~/.local/bin`, replacing a `bddkit` that is already there, and the plugins `api` 0.3.0, `db` 0.1.1, `vault` 0.2.1, `exec` 0.5.0 and `script` 0.2.1 for your user. In a terminal, bddkit may ask once after a run whether to send anonymous usage counts. Either answer works.
 
 To check the configuration and probe the stand without running the scenarios:
 
@@ -46,13 +46,13 @@ bddkit doctor --config acceptance/bddkit.yaml --live
 
 ## Maintenance suite
 
-[`acceptance/maintenance/`](acceptance/maintenance/) shows the shop through a rotation of its encryption key, a second load of the seed, a Vault that does not answer and a payment provider that does not. Run it after the main suite, from the same shell:
+[`acceptance/maintenance/`](acceptance/maintenance/) shows the shop through a rotation of its encryption key, a change of the webhook key, a second load of the seed, a Vault that does not answer and a payment provider that does not. Run it after the main suite, from the same shell:
 
 ```sh
 bddkit run --config acceptance/maintenance/bddkit.maintenance.yaml
 ```
 
-It changes the whole stand, so nothing else should use the stand meanwhile. It rotates the key `shop-pii`, moves the stored ciphertexts, the delivery addresses of orders among them, to the new version with `shop pii rewrap`, forbids decryption with older versions, loads the seed again over a changed stock, pauses the Vault container three times and the payment provider once. One of the pauses is made by a second `bddkit run`, on [`acceptance/killed-run/`](acceptance/killed-run/), which is then killed with SIGKILL. It uses the `exec` plugin to call `docker compose`, and `bddkit` on the `PATH` for the second run. It can be run again on the same stand.
+It changes the whole stand, so nothing else should use the stand meanwhile. It rotates the key `shop-pii`, moves the stored ciphertexts, the delivery addresses of orders among them, to the new version with `shop pii rewrap`, forbids decryption with older versions, changes `webhook_secret` in Vault for good, loads the seed again over a changed stock, pauses the Vault container four times and the payment provider once. One of the pauses is made by a second `bddkit run`, on [`acceptance/killed-run/`](acceptance/killed-run/), which is then killed with SIGKILL. It uses the `exec` plugin to call `docker compose`, and `bddkit` on the `PATH` for the second run. It can be run again on the same stand.
 
 A guard process, [`acceptance/maintenance/guard.sh`](acceptance/maintenance/guard.sh), unpauses Vault or the payment provider when the scenario ends, passed or failed, or when `bddkit` is killed. If the guard was killed too and a container stayed paused (registration answers 503 `vault_unavailable`, or checkout 503 `payment_unavailable`), unpause that one:
 
@@ -96,6 +96,7 @@ The API takes and returns JSON. An error has the form `{"error": {"code": "…",
 | `POST /api/v1/orders` | order the cart to `address` (`recipient`, `line1`, optional `line2`, `city`, `postcode`, two-letter `country`), signed; 201 with `payment_url` |
 | `GET /api/v1/orders` | the customer's orders, newest first, without addresses, signed |
 | `GET /api/v1/orders/{id}` | one order with its address, signed |
+| `POST /webhooks/payment` | the payment provider's events, signed with `Payment-Signature`; a paid order sends a letter |
 
 A code lives 15 minutes and allows 5 attempts, a started login lives 60 seconds, a session 30 minutes, an order waits 15 minutes for its payment. These values and the addresses of the services are environment variables of the `shop` service in [`compose.yaml`](compose.yaml). [`src/config.rs`](src/config.rs) reads them.
 
@@ -112,7 +113,7 @@ A code lives 15 minutes and allows 5 attempts, a started login lives 60 seconds,
 
 The API secret goes in `Authorization: Bearer <secret>`. The card `4242424242424242` pays; `4000000000000002` is declined and leaves the payment open. The result comes after `PAYMENT_RESULT_DELAY_MS`.
 
-The result is also posted to `PAYMENT_WEBHOOK_URL` as `payment.paid` or `payment.declined` with `id`, `type`, `payment_id`, `reference`, `amount_cents` and `currency`. The header is `Payment-Signature: t=<unix seconds>,v1=<hex>`: HMAC-SHA-256 over `<t>.<raw body>` with the webhook secret as text. Anything but a 2xx is retried for 5 minutes with pauses from 1 to 10 seconds, signed anew each time, and every attempt is one log line. The shop has no webhook route yet, so `docker compose logs payment-provider` shows 404 answers.
+The result is also posted to `PAYMENT_WEBHOOK_URL` as `payment.paid` or `payment.declined` with `id`, `type`, `payment_id`, `reference`, `amount_cents` and `currency`. The header is `Payment-Signature: t=<unix seconds>,v1=<hex>`: HMAC-SHA-256 over `<t>.<raw body>` with the webhook secret as text. Anything but a 2xx is retried for 5 minutes with pauses from 1 to 10 seconds, signed anew each time, and every attempt is one log line. The shop takes it at `POST /webhooks/payment` and refuses a signature that is wrong or more than 5 minutes from its clock.
 
 Both secrets are in KV v2 at `secret/shop/payment`, fields `api_secret` and `webhook_secret`. The provider reads them before each use. When Vault does not answer or refuses, it goes on with the values it read last; with none, the API answers 503 and a delivery waits for the next attempt.
 
