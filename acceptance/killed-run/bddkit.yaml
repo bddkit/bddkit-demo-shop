@@ -9,3 +9,5 @@ resources:
       cwd: ${BDDKIT_CONFIG_DIR}/../..
       # Longer than the run that kills this one needs.
       timeout_secs: 90
+      # Time for the unpause of a stopped guard process.
+      stop_grace_secs: 20

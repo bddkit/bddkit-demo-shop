@@ -52,9 +52,9 @@ bddkit doctor --config acceptance/bddkit.yaml --live
 bddkit run --config acceptance/maintenance/bddkit.maintenance.yaml
 ```
 
-It changes the whole stand, so nothing else should use the stand meanwhile. It rotates the key `shop-pii`, moves the stored ciphertexts to the new version with `shop pii rewrap`, forbids decryption with older versions, loads the seed again over a changed stock, and pauses the Vault container twice. It uses the `exec` plugin to call `docker compose`. It can be run again on the same stand.
+It changes the whole stand, so nothing else should use the stand meanwhile. It rotates the key `shop-pii`, moves the stored ciphertexts to the new version with `shop pii rewrap`, forbids decryption with older versions, loads the seed again over a changed stock, and pauses the Vault container three times. One of the pauses is made by a second `bddkit run`, on [`acceptance/killed-run/`](acceptance/killed-run/), which is then killed with SIGKILL. It uses the `exec` plugin to call `docker compose`, and `bddkit` on the `PATH` for the second run. It can be run again on the same stand.
 
-A guard process unpauses Vault when the scenario ends, passed or failed. If a run was interrupted and Vault stayed paused (registration answers 503 `vault_unavailable`):
+A guard process, [`acceptance/maintenance/guard.sh`](acceptance/maintenance/guard.sh), unpauses Vault when the scenario ends, passed or failed, or when `bddkit` is killed. If the guard was killed too and Vault stayed paused (registration answers 503 `vault_unavailable`):
 
 ```sh
 docker compose unpause vault
