@@ -181,3 +181,29 @@ Feature: Order steps
     And variable "letter_text" should contain "Total: <<total>> EUR"
     And variable "letter_text" should contain "12 Brivibas iela"
     And variable "letter_text" should contain "LV-1010 Riga"
+
+  @imports(order_id,session_id,login_sessionKey)
+  Scenario: the customer cancels the order
+    Asks to cancel the order with a signed request. The answer is checked by the next step.
+
+    Given I sign the next request with Hawk id "<<session_id>>" and key "<<login_sessionKey>>"
+    When I request "/api/v1/orders/<<order_id>>/cancel" using HTTP POST
+
+  @imports(order_id)
+  Scenario: the order is cancelled
+    Checks that the cancel was accepted.
+
+    Then the response code is 200
+    And the response body contains JSON:
+      """
+      {"id": "<<order_id>>", "status": "cancelled"}
+      """
+
+  Scenario: the order is refused because it is not open
+    Checks the refusal of a change of a paid or expired order.
+
+    Then the response code is 409
+    And the response body contains JSON:
+      """
+      {"error": {"code": "order_not_open"}}
+      """
