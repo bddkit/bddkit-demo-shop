@@ -28,6 +28,8 @@ const SIGNATURE: &str = "payment-signature";
 
 #[derive(Deserialize)]
 struct Event {
+    /// The same in every delivery of one event.
+    id: String,
     #[serde(rename = "type")]
     kind: String,
     payment_id: String,
@@ -128,6 +130,8 @@ impl AppState {
             return Ok(());
         };
         self.apply(Event {
+            // Not an event of the provider, so it has no id; only a decline reads it.
+            id: String::new(),
             kind: "payment.paid".to_owned(),
             payment_id: found.id,
             reference: found.reference,
@@ -175,18 +179,20 @@ impl AppState {
                 let address_enc: String = column(&row, "address_enc")?;
                 self.pay(&id, &customer, &address_enc, &order).await?;
             }
-            // ponytail: a repeated decline moves the time; keep the event id if
-            // the time ever matters.
             "payment.declined" => {
                 let recorded = self
                     .execute(
-                        "UPDATE orders SET last_decline_at = now()
-                         WHERE id = $1::uuid AND status = 'awaiting_payment'",
-                        vec![id.clone().into()],
+                        "UPDATE orders SET last_decline_at = now(),
+                             decline_event_ids = array_append(decline_event_ids, $2)
+                         WHERE id = $1::uuid AND status = 'awaiting_payment'
+                             AND NOT $2 = ANY(decline_event_ids)",
+                        vec![id.clone().into(), event.id.into()],
                     )
                     .await?;
                 if recorded == 0 {
-                    unchanged(&id, &event.kind);
+                    eprintln!(
+                        "order {id}: the decline was already recorded, or the order changed meanwhile: ignored"
+                    );
                 }
             }
             kind => eprintln!("order {id}: {kind:?} is no known event"),
@@ -232,7 +238,8 @@ impl AppState {
                 )
                 .await?;
             if paid == 0 {
-                unchanged(&id, "payment.paid");
+                // The order was paid or closed between the read and the write.
+                eprintln!("order {id} changed meanwhile: \"payment.paid\" ignored");
             } else {
                 state.send_letter(format!("order {id}"), to, "Your order is paid", text);
             }
@@ -240,11 +247,6 @@ impl AppState {
         });
         paid.await.map_err(|_| ApiError::internal())?
     }
-}
-
-/// The order was paid or closed between the read and the write.
-fn unchanged(id: &str, kind: &str) {
-    eprintln!("order {id} changed meanwhile: {kind:?} ignored");
 }
 
 fn money(cents: i64, currency: &str) -> String {

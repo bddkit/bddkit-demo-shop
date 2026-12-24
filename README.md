@@ -224,7 +224,6 @@ These are deliberate for a demo.
 - Guest carts are never cleaned up.
 - There are no refunds, one currency (EUR) and one VAT rate (21%).
 - The payment provider keeps payments in memory. After a restart it has forgotten them, and the payment link of an open order no longer works. The shop takes a payment that the provider does not know for a closed one, so the order expires and its stock comes back, even if the card was taken and the webhook had not arrived.
-- A repeated `payment.declined` moves the recorded time of the decline. No event ids are stored.
 - The shop and the provider share `api_secret` and `webhook_secret` through Vault.
 - `shop pii rewrap` can miss a registration or a checkout that encrypted before a key rotation and stored its row after the command had passed it. Before older key versions are forbidden, run the command again once the requests that started before the rotation have finished.
 - Unconfirmed logins, sessions and nonces live in the memory of the shop. It runs as one instance, and a restart logs everyone out.
