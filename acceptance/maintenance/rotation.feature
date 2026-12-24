@@ -44,3 +44,32 @@ Feature: Rotation of the key of personal data
 
     When the customer logs in
     Then the customer sees the profile
+
+  Scenario: The delivery address moves to the new key too
+    An order can still be read after the old key version is retired.
+
+    # An order with an address under the current key
+
+    Given a registered customer
+    And the customer confirms the address with the code from the letter
+    And the customer logs in
+    And the customer puts 1 of "BK-035" into the cart
+    When the customer orders the cart
+    Then the order is placed
+    When I extract "address_enc" from "orders" with "id: <<order_id>>" as "old_address"
+
+    # Rotation
+
+    And I rotate vault transit key "shop-pii"
+    And set variable "version" to "<<vault_transit_key_version>>"
+    And I run the command "docker compose exec -T shop shop pii rewrap"
+    Then the command exit code is 0
+    When I extract "address_enc" from "orders" with "id: <<order_id>>" as "new_address"
+    Then vault transit ciphertext "<<new_address>>" should use key version <<version>>
+
+    # Old versions are switched off
+
+    When I set vault transit key "shop-pii" min decryption version to <<version>>
+    Then vault transit key "shop-pii" should not decrypt "<<old_address>>" with context "<<customer_id>>"
+    When the customer opens the order
+    Then the order is shown with its address
