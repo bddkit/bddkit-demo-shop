@@ -21,7 +21,7 @@ use crate::sessions::{Caller, Customer, unauthorized};
 use crate::{AppState, column, statement};
 
 /// One order as it is answered, without its address.
-const ORDER: &str = "SELECT json_build_object(
+pub(crate) const ORDER: &str = "SELECT json_build_object(
         'id', o.id, 'status', o.status,
         'items', (SELECT coalesce(json_agg(json_build_object(
                 'sku', sku, 'name', name, 'price_cents', price_cents, 'quantity', quantity)
@@ -29,19 +29,19 @@ const ORDER: &str = "SELECT json_build_object(
         'items_cents', o.items_cents, 'delivery_cents', o.delivery_cents,
         'total_cents', o.total_cents, 'vat_cents', o.vat_cents, 'currency', o.currency,
         'payment_url', o.payment_url, 'expires_at', o.expires_at, 'created_at', o.created_at
-    ) AS body, o.address_enc FROM orders o";
+    ) AS body, o.address_enc, o.customer_id::text AS customer, o.payment_id FROM orders o";
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Address {
-    recipient: String,
-    line1: String,
+pub(crate) struct Address {
+    pub recipient: String,
+    pub line1: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    line2: Option<String>,
-    city: String,
-    postcode: String,
+    pub line2: Option<String>,
+    pub city: String,
+    pub postcode: String,
     /// Two letters.
-    country: String,
+    pub country: String,
 }
 
 impl Address {
@@ -244,7 +244,7 @@ pub async fn place(
     let cart = Cart::new(lines.into_iter().map(|line| line.item).collect());
     let address = serde_json::to_string(&address).map_err(|_| ApiError::internal())?;
     let address_enc = state.vault.encrypt(&customer, &address).await?;
-    let secret = state.payments.api_secret(&state.vault).await?;
+    let secret = state.payments.secrets(&state.vault).await?.api_secret;
     let id = Uuid::now_v7().to_string();
     let payment = state
         .payments

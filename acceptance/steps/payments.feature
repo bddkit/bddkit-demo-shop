@@ -83,3 +83,15 @@ Feature: Payment steps
 
     Given the "Authorization" request header is "Bearer wrong-secret"
     When I request "/v1/payments/<<payment_id>>" using HTTP GET
+
+  @imports(payment_id)
+  Scenario: the customer pays with another card "{card:text}"
+    Tries until the provider has declined the card before and takes a new one.
+
+    Given the request body is:
+      """
+      {"card": "<<card>>"}
+      """
+    When I request "/pay/<<payment_id>>" using HTTP POST
+    Then I expect the next assertion to pass within 10 seconds
+    And the response code is 202

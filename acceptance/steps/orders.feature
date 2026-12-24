@@ -34,7 +34,7 @@ Feature: Order steps
       """
     When I request "/api/v1/orders" using HTTP POST
 
-  @exports(order_id)
+  @exports(order_id,payment_id)
   Scenario: the order is placed
     Checks the accepted order: it waits for the payment and says where to pay.
 
@@ -46,6 +46,8 @@ Feature: Order steps
     And the JSON node "payment_url" should exist
     And the JSON node "expires_at" should exist
     And extract "id" from JSON as "order_id"
+    And extract "payment_url" from JSON as "payment_url"
+    And extract "/pay/([^/]+)$" from variable "payment_url" as "payment_id"
 
   Scenario: the order costs {items:uint} cents, delivery {delivery:uint} cents, {total:uint} cents in all with {vat:uint} cents VAT
     Checks the amounts of the answered order.
@@ -148,3 +150,34 @@ Feature: Order steps
       """
       {"error": {"code": "payment_unavailable"}}
       """
+
+  @imports(order_id,session_id,login_sessionKey)
+  Scenario: the order becomes "{status:text}"
+    Asks for the order until it has this status.
+
+    Given I sign the next request with Hawk id "<<session_id>>" and key "<<login_sessionKey>>"
+    When I request "/api/v1/orders/<<order_id>>" using HTTP GET
+    Then I expect the next assertion to pass within 30 seconds
+    And the response body contains JSON:
+      """
+      {"id": "<<order_id>>", "status": "<<status>>"}
+      """
+
+  @imports(order_id,customer_email)
+  Scenario: the letter of the paid order lists {quantity:uint} of "{sku:text}", "{total:text}" EUR in all
+    Reads the letter about the payment and checks what it says.
+
+    Given I use "mailpit" api
+    And the query parameter "query" is "to:<<customer_email>> subject:paid"
+    When I request "/api/v1/search" using HTTP GET
+    And I expect the next assertion to pass within 10 seconds
+    Then the JSON node "messages" should have at least 1 elements
+    And extract "messages[0].ID" from JSON as "order_letter"
+    When I request "/api/v1/message/<<order_letter>>" using HTTP GET
+    Then the response code is 200
+    And extract "Text" from JSON as "letter_text"
+    And variable "letter_text" should contain "<<order_id>>"
+    And variable "letter_text" should contain "<<quantity>> x <<sku>> "
+    And variable "letter_text" should contain "Total: <<total>> EUR"
+    And variable "letter_text" should contain "12 Brivibas iela"
+    And variable "letter_text" should contain "LV-1010 Riga"

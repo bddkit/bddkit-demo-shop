@@ -242,7 +242,7 @@ pub async fn resend(
 
 impl AppState {
     /// Returns the number of rows written.
-    async fn execute(&self, sql: &str, values: Vec<SqlValue>) -> Result<u64, ApiError> {
+    pub(crate) async fn execute(&self, sql: &str, values: Vec<SqlValue>) -> Result<u64, ApiError> {
         let done = self
             .query(self.db.execute_raw(statement(sql, values)))
             .await?;
@@ -265,25 +265,34 @@ impl AppState {
 
     /// In the background and once: a lost letter is what `resend-code` is for.
     fn send_code(&self, id: &str, to: Address, code: &str) {
+        self.send_letter(
+            format!("customer {id}"),
+            to,
+            "Confirm your address",
+            format!("Your confirmation code is {code}.\n"),
+        );
+    }
+
+    /// In the background and once. `about` names the letter in the log.
+    pub(crate) fn send_letter(&self, about: String, to: Address, subject: &str, text: String) {
         let letter = SENDER.parse::<Mailbox>().ok().and_then(|from| {
             Message::builder()
                 .from(from)
                 .to(Mailbox::new(None, to))
-                .subject("Confirm your address")
+                .subject(subject)
                 .header(ContentType::TEXT_PLAIN)
-                .body(format!("Your confirmation code is {code}.\n"))
+                .body(text)
                 .ok()
         });
         let Some(letter) = letter else {
-            eprintln!("mail: customer {id}: the letter cannot be built");
+            eprintln!("mail: {about}: the letter cannot be built");
             return;
         };
         let mailer = self.mailer.clone();
         let limit = self.upstream_timeout;
-        let id = id.to_owned();
         tokio::spawn(async move {
             if let Err(cause) = deliver(mailer, letter, limit).await {
-                eprintln!("mail: customer {id}: {cause}");
+                eprintln!("mail: {about}: {cause}");
             }
         });
     }
