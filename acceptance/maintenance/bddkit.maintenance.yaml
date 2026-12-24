@@ -13,6 +13,10 @@ resources:
         Content-Type: application/json
     mailpit:
       base_url: http://127.0.0.1:8025
+    payment:
+      base_url: http://127.0.0.1:8081
+      default_headers:
+        Content-Type: application/json
   srp:
     shop:
       variant: rfc5054

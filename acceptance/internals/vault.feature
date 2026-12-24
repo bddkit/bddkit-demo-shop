@@ -34,3 +34,11 @@ Feature: What the shop may do in Vault
     Then vault should deny "create, update, delete" on "transit/keys/shop-pii"
     And vault should deny "create, update" on "transit/keys/shop-pii/config"
     And vault should deny "delete" on "transit/keys/shop-email-index"
+
+  Scenario: The shop reads the payment secrets and nothing else in KV
+    The secrets shared with the payment provider are read-only to the shop.
+
+    Then vault should allow "read" on "secret/data/shop/payment"
+    And vault should deny "create, update, patch, delete" on "secret/data/shop/payment"
+    And vault should deny "read" on "secret/data/shop/other"
+    And vault should deny "read, list" on "secret/metadata/shop"
