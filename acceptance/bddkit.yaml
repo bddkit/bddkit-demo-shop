@@ -38,3 +38,9 @@ resources:
       method: approle
       role_id: shop-dev-role-id
       secret_id: shop-dev-secret-id
+    # The payment provider's own AppRole, for the same check.
+    payment:
+      address: http://127.0.0.1:8200
+      method: approle
+      role_id: payment-dev-role-id
+      secret_id: payment-dev-secret-id
