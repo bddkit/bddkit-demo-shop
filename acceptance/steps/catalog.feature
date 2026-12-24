@@ -162,3 +162,17 @@ Feature: Catalog steps
       """
       {"error": {"code": "not_found"}}
       """
+
+  Scenario: I filter the catalog by eleven attributes
+    Sends one attribute filter more than the shop takes. The answer is checked by the next step.
+
+    When I request "/api/v1/products?attr.a1=x&attr.a2=x&attr.a3=x&attr.a4=x&attr.a5=x&attr.a6=x&attr.a7=x&attr.a8=x&attr.a9=x&attr.a10=x&attr.a11=x" using HTTP GET
+
+  Scenario: the filters are refused
+    Checks the refusal of a filter.
+
+    Then the response code is 422
+    And the response body contains JSON:
+      """
+      {"error": {"code": "invalid_filter"}}
+      """

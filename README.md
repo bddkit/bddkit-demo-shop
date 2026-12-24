@@ -46,13 +46,13 @@ bddkit doctor --config acceptance/bddkit.yaml --live
 
 ## Maintenance suite
 
-[`acceptance/maintenance/`](acceptance/maintenance/) shows the shop through a rotation of its encryption key and through a Vault that does not answer. Run it after the main suite, from the same shell:
+[`acceptance/maintenance/`](acceptance/maintenance/) shows the shop through a rotation of its encryption key, a second load of the seed and a Vault that does not answer. Run it after the main suite, from the same shell:
 
 ```sh
 bddkit run --config acceptance/maintenance/bddkit.maintenance.yaml
 ```
 
-It changes the whole stand, so nothing else should use the stand meanwhile. It rotates the key `shop-pii`, moves the stored ciphertexts to the new version with `shop pii rewrap`, forbids decryption with older versions, and pauses the Vault container twice. It uses the `exec` plugin to call `docker compose`. It can be run again on the same stand.
+It changes the whole stand, so nothing else should use the stand meanwhile. It rotates the key `shop-pii`, moves the stored ciphertexts to the new version with `shop pii rewrap`, forbids decryption with older versions, loads the seed again over a changed stock, and pauses the Vault container twice. It uses the `exec` plugin to call `docker compose`. It can be run again on the same stand.
 
 A guard process unpauses Vault when the scenario ends, passed or failed. If a run was interrupted and Vault stayed paused (registration answers 503 `vault_unavailable`):
 
@@ -69,7 +69,7 @@ docker compose up --wait
 
 Vault runs in dev mode and keeps its keys in memory, and Postgres keeps its data on tmpfs. Reset the two together: after a restart of Vault alone the stored data cannot be decrypted.
 
-`up` rebuilds the shop image from the current sources. When it runs the `migrate` service again, `migrate --seed` deletes the catalog and inserts it from [`seed/products.yaml`](seed/products.yaml), which is compiled into the binary. Customers are not touched.
+`up` rebuilds the shop image from the current sources. When it runs the `migrate` service again, `migrate --seed` brings the catalog up to date with [`seed/products.yaml`](seed/products.yaml), which is compiled into the binary: it inserts and updates products and variants by their key and deletes those that are not in the file. The stock of an existing variant and the customers are not touched.
 
 ## API
 
@@ -79,7 +79,7 @@ The API takes and returns JSON. An error has the form `{"error": {"code": "…",
 | --- | --- |
 | `GET /healthz` | 200 when Postgres and Vault answer |
 | `GET /api/v1/categories` | the categories |
-| `GET /api/v1/products` | filters `category`, `q`, `price_min`, `price_max`, `attr.<name>`; `sort`, `page`, `per_page` |
+| `GET /api/v1/products` | filters `category`, `q`, `price_min`, `price_max`, `attr.<name>` (10 at most); `sort`, `page`, `per_page` |
 | `GET /api/v1/products/{slug}` | one product with its variants |
 | `POST /api/v1/customers` | register: `email`, `name`, `phone`, `salt`, `verifier` |
 | `POST /api/v1/customers/confirm` | confirm with `email` and `code` |
@@ -123,7 +123,7 @@ Some tests need the running stand: Postgres with the migrations applied and a Va
 cargo test --workspace --locked
 ```
 
-CI uses Rust 1.97.1. `DATABASE_URL` and `VAULT_ADDR` point the tests at other addresses; that Vault still needs the root token `dev-only-token` and the AppRole of `vault/init.sh`. The tests rotate `shop-pii` and leave customers in the database.
+CI uses Rust 1.97.1. `DATABASE_URL` and `VAULT_ADDR` point the tests at other addresses; that Vault still needs the root token `dev-only-token` and the AppRole of `vault/init.sh`. The tests rotate `shop-pii`, load the seed again and leave customers in the database.
 
 The full CI sequence is in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
@@ -133,7 +133,6 @@ These are deliberate for a demo.
 
 - Registered addresses can be discovered. Registration answers 409 `email_taken`, and the start of a login answers 401 for an unknown address and 200 for a registered one.
 - No route has a rate limit. `resend-code` can be called any number of times for an unconfirmed address, and each new code gets 5 fresh attempts, so the limit on attempts holds per code only.
-- `GET /api/v1/products` puts no cap on the number of `attr.*` filters.
 - Unconfirmed logins, sessions and nonces live in the memory of the shop. It runs as one instance, and a restart logs everyone out.
 - Vault runs in dev mode with a fixed root token and fixed AppRole credentials, and Postgres runs on tmpfs. All ports are bound to 127.0.0.1.
 - The shop speaks plain HTTP, and so do its calls to Vault. Letters go over SMTP without TLS or authentication.

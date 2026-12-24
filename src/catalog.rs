@@ -15,6 +15,8 @@ use crate::entity::{category, product, variant};
 use crate::error::ApiError;
 
 const MAX_PER_PAGE: u64 = 100;
+/// Each `attr.*` filter is one more condition of the query.
+const MAX_ATTRIBUTES: usize = 10;
 
 #[derive(Default)]
 enum Sort {
@@ -87,6 +89,9 @@ impl Filter {
                 }
                 _ => match name.strip_prefix("attr.") {
                     Some(attribute) if !attribute.is_empty() => {
+                        if filter.attributes.len() == MAX_ATTRIBUTES {
+                            return Err(invalid("at most 10 attr filters in one request"));
+                        }
                         filter.attributes.push((attribute.to_owned(), value));
                     }
                     _ => return Err(invalid(format!("unknown parameter {name}"))),
