@@ -37,11 +37,9 @@ fn env(name: &str) -> Option<String> {
 
 async fn serve() -> Result {
     let config = ServeConfig::read(&env)?;
-    let app = shop::app(&config).await?;
     let listener = tokio::net::TcpListener::bind(config.listen).await?;
     println!("listening on {}", listener.local_addr()?);
-    axum::serve(listener, app).await?;
-    Ok(())
+    shop::serve(&config, listener).await
 }
 
 async fn migrate(seed: bool) -> Result {

@@ -7,7 +7,7 @@ mod common;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use common::{database_url, register, spawn, stand_config};
+use common::{database_url, register, spawn, stand_config, webhook_secret};
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
 use serde_json::{Value, json};
 use shop::vault::Vault;
@@ -52,23 +52,6 @@ async fn mail() -> (String, Letters) {
         }
     });
     (url, letters)
-}
-
-/// The secret as Vault holds it now: the maintenance run changes it.
-async fn webhook_secret(vault_addr: &str) -> String {
-    let answer: Value = reqwest::Client::new()
-        .get(format!("{vault_addr}/v1/secret/data/shop/payment"))
-        .header("X-Vault-Token", "dev-only-token")
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    answer["data"]["data"]["webhook_secret"]
-        .as_str()
-        .unwrap()
-        .to_owned()
 }
 
 struct Stand {

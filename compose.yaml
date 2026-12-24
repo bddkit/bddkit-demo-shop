@@ -121,6 +121,7 @@ services:
       SHOP_SECRET_TTL_SECS: "5"
       SHOP_ORDER_TTL_SECS: "900"
       SHOP_WEBHOOK_TOLERANCE_SECS: "300"
+      SHOP_EXPIRY_INTERVAL_SECS: "1"
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

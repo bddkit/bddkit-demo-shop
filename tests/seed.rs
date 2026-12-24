@@ -19,7 +19,7 @@ async fn number(db: &DatabaseConnection, sql: &str) -> i64 {
 async fn what_left_the_seed_is_deleted_and_stock_stays() {
     let db = Database::connect(common::database_url()).await.unwrap();
     shop::seed::load(&db).await.unwrap();
-    let stock = "SELECT stock::bigint FROM product_variants WHERE sku = 'BK-035'";
+    let stock = "SELECT stock::bigint FROM product_variants WHERE sku = 'BK-034'";
     let seeded = number(&db, stock).await;
     run(
         &db,
@@ -28,7 +28,7 @@ async fn what_left_the_seed_is_deleted_and_stock_stays() {
          INSERT INTO product_variants VALUES ('GONE-1', 'gone', '{}', 1);
          INSERT INTO product_variants VALUES ('GONE-2', 'zephyr-handbook', '{}', 1);
          UPDATE products SET price_cents = 1 WHERE slug = 'zephyr-handbook';
-         UPDATE product_variants SET stock = 7 WHERE sku = 'BK-035';
+         UPDATE product_variants SET stock = 7 WHERE sku = 'BK-034';
          DELETE FROM carts WHERE token_hash = 'seed-test';
          INSERT INTO carts (token_hash) VALUES ('seed-test');
          INSERT INTO cart_items SELECT id, 'GONE-2', 1 FROM carts WHERE token_hash = 'seed-test';
@@ -52,7 +52,7 @@ async fn what_left_the_seed_is_deleted_and_stock_stays() {
     run(&db, "DELETE FROM carts WHERE token_hash = 'seed-test'").await;
     run(
         &db,
-        &format!("UPDATE product_variants SET stock = {seeded} WHERE sku = 'BK-035'"),
+        &format!("UPDATE product_variants SET stock = {seeded} WHERE sku = 'BK-034'"),
     )
     .await;
 }

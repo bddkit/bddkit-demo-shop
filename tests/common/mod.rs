@@ -13,8 +13,9 @@ use hawk_client::Request;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use migration::{Migrator, MigratorTrait};
 use num_bigint::BigUint;
-use sea_orm::{ConnectionTrait, Database};
+use sea_orm::{ConnectionTrait, Database, DatabaseConnection};
 
 use axum::Router;
 use serde_json::{Value, json};
@@ -55,6 +56,7 @@ pub async fn shop(postgres: &str, vault: &str) -> String {
         secret_ttl: Duration::from_secs(5),
         order_ttl: Duration::from_secs(900),
         webhook_tolerance: Duration::from_secs(300),
+        expiry_interval: Duration::from_secs(1),
     };
     spawn(shop::app(&config).await.unwrap()).await
 }
@@ -86,6 +88,7 @@ pub async fn stand_config() -> ServeConfig {
         secret_ttl: Duration::from_secs(5),
         order_ttl: Duration::from_secs(900),
         webhook_tolerance: Duration::from_secs(300),
+        expiry_interval: Duration::from_secs(1),
     }
 }
 
@@ -165,6 +168,57 @@ pub async fn confirm(id: &str) {
         .await
         .unwrap();
     assert_eq!(done.rows_affected(), 1);
+}
+
+/// A migrated database that only one test uses.
+pub struct Scratch {
+    pub name: String,
+    pub url: String,
+    pub db: DatabaseConnection,
+}
+
+impl Scratch {
+    pub async fn new(prefix: &str) -> Self {
+        // Unique among the tests that run in parallel.
+        let name = format!("{prefix}_{}", uuid::Uuid::now_v7().simple());
+        let admin = Database::connect(database_url()).await.unwrap();
+        admin
+            .execute_unprepared(&format!("CREATE DATABASE {name}"))
+            .await
+            .unwrap();
+        let mut url = reqwest::Url::parse(&database_url()).unwrap();
+        url.set_path(&name);
+        let url = url.to_string();
+        let db = Database::connect(url.clone()).await.unwrap();
+        Migrator::up(&db, None).await.unwrap();
+        Self { name, url, db }
+    }
+
+    pub async fn drop(self) {
+        self.db.close().await.unwrap();
+        let admin = Database::connect(database_url()).await.unwrap();
+        admin
+            .execute_unprepared(&format!("DROP DATABASE {} WITH (FORCE)", self.name))
+            .await
+            .unwrap();
+    }
+}
+
+/// The webhook secret as Vault holds it now: the maintenance run changes it.
+pub async fn webhook_secret(vault_addr: &str) -> String {
+    let answer: Value = reqwest::Client::new()
+        .get(format!("{vault_addr}/v1/secret/data/shop/payment"))
+        .header("X-Vault-Token", "dev-only-token")
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    answer["data"]["data"]["webhook_secret"]
+        .as_str()
+        .unwrap()
+        .to_owned()
 }
 
 pub fn now() -> u64 {

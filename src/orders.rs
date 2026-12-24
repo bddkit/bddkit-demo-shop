@@ -3,12 +3,16 @@
 //! so a provider that does not answer leaves nothing to undo; a transaction
 //! that fails closes the payment. The address is one ciphertext under the
 //! customer id.
+//!
+//! An order ends without a payment by the customer's cancel or at its deadline.
+//! Both close the payment at the provider first, and only then change the status
+//! and return the stock.
 
 use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr, TransactionTrait};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr, QueryResult, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -16,7 +20,7 @@ use uuid::Uuid;
 use crate::cart::{self, Cart, Item, Owner};
 use crate::customers::{invalid, text};
 use crate::error::ApiError;
-use crate::payment::Payment;
+use crate::payment::{Closing, Payment};
 use crate::sessions::{Caller, Customer, unauthorized};
 use crate::{AppState, column, statement};
 
@@ -259,12 +263,13 @@ pub async fn place(
         lifetime: state.order_ttl.as_secs_f64(),
     };
     // ponytail: a commit that is sent and times out leaves an order whose payment
-    // is closed, for the expiry of #26 to end; a client that disconnects before
-    // the commit leaves a payment open that nobody was told of.
+    // is closed, which the expiry ends; a client that disconnects before the
+    // commit leaves a payment open that nobody was told of.
     match state.query(write(&state.db, &new)).await.flatten() {
         Ok(order) => Ok((StatusCode::CREATED, Json(order))),
         Err(error) => {
-            state.payments.close(&secret, &payment.id).await;
+            // Nobody was told where to pay it: a failure is logged only.
+            state.payments.cancel(&secret, &payment.id).await;
             Err(error)
         }
     }
@@ -292,27 +297,143 @@ pub async fn list(
     Ok(Json(json!({"items": items})))
 }
 
-/// `GET /orders/{id}`, signed: with the address. Another's order is not there.
+fn unknown() -> ApiError {
+    ApiError::new(StatusCode::NOT_FOUND, "order_not_found", "no such order")
+}
+
+/// The id as the database writes it.
+fn order_id(id: Result<Path<String>, PathRejection>) -> Result<String, ApiError> {
+    let Ok(Path(id)) = id else {
+        return Err(unknown());
+    };
+    let id = Uuid::parse_str(&id).map_err(|_| unknown())?;
+    Ok(id.to_string())
+}
+
+/// The order of this customer. Another's order is not there.
+async fn own(state: &AppState, id: &str, customer: &str) -> Result<QueryResult, ApiError> {
+    state
+        .one(
+            &format!("{ORDER} WHERE o.id = $1::uuid AND o.customer_id = $2::uuid"),
+            vec![id.into(), customer.into()],
+        )
+        .await?
+        .ok_or_else(unknown)
+}
+
+/// `GET /orders/{id}`, signed: with the address.
 pub async fn show(
     State(state): State<AppState>,
     id: Result<Path<String>, PathRejection>,
     customer: Customer,
 ) -> Result<Json<Value>, ApiError> {
-    let unknown = || ApiError::new(StatusCode::NOT_FOUND, "order_not_found", "no such order");
-    let Ok(Path(id)) = id else {
-        return Err(unknown());
-    };
-    let id = Uuid::parse_str(&id).map_err(|_| unknown())?.to_string();
-    let row = state
-        .one(
-            &format!("{ORDER} WHERE o.id = $1::uuid AND o.customer_id = $2::uuid"),
-            vec![id.into(), customer.id.clone().into()],
-        )
-        .await?
-        .ok_or_else(unknown)?;
+    let row = own(&state, &order_id(id)?, &customer.id).await?;
     let mut order: Value = column(&row, "body")?;
     let address_enc: String = column(&row, "address_enc")?;
     let address = state.vault.decrypt(&customer.id, &address_enc).await?;
     order["address"] = serde_json::from_str(&address).map_err(|_| ApiError::internal())?;
     Ok(Json(order))
+}
+
+/// `POST /orders/{id}/cancel`, signed: the order without its address, also when
+/// it was cancelled before.
+pub async fn cancel(
+    State(state): State<AppState>,
+    id: Result<Path<String>, PathRejection>,
+    customer: Customer,
+) -> Result<Json<Value>, ApiError> {
+    let id = order_id(id)?;
+    let mut row = own(&state, &id, &customer.id).await?;
+    if column::<Value>(&row, "body")?["status"] == "awaiting_payment" {
+        let secret = state.payments.secrets(&state.vault).await?.api_secret;
+        let payment: String = column(&row, "payment_id")?;
+        match state.payments.cancel(&secret, &payment).await {
+            Closing::Closed => state.query(end(&state.db, &id, "cancelled")).await?,
+            Closing::NotOpen => {}
+            Closing::Unavailable => return Err(crate::payment::unavailable()),
+        }
+        // The expiry or the webhook may have been first.
+        row = own(&state, &id, &customer.id).await?;
+    }
+    let order: Value = column(&row, "body")?;
+    if order["status"] != "cancelled" {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "order_not_open",
+            "the order is paid, expired or being paid",
+        ));
+    }
+    Ok(Json(order))
+}
+
+/// Ends an order whose payment is closed: the status and the stock change
+/// together, and only for the first caller.
+async fn end(db: &DatabaseConnection, id: &str, status: &str) -> Result<(), DbErr> {
+    let transaction = db.begin().await?;
+    let ended = transaction
+        .execute_raw(statement(
+            "UPDATE orders SET status = $2 WHERE id = $1::uuid AND status = 'awaiting_payment'",
+            vec![id.into(), status.into()],
+        ))
+        .await?;
+    if ended.rows_affected() == 0 {
+        return Ok(());
+    }
+    // In SKU order, as `write` takes them, so that the two do not deadlock.
+    transaction
+        .query_all_raw(statement(
+            "SELECT 1 FROM product_variants
+             WHERE sku IN (SELECT sku FROM order_items WHERE order_id = $1::uuid)
+             ORDER BY sku FOR NO KEY UPDATE",
+            vec![id.into()],
+        ))
+        .await?;
+    transaction
+        .execute_raw(statement(
+            "UPDATE product_variants v SET stock = v.stock + i.quantity
+             FROM order_items i WHERE i.order_id = $1::uuid AND v.sku = i.sku",
+            vec![id.into()],
+        ))
+        .await?;
+    transaction.commit().await
+}
+
+impl AppState {
+    /// One pass of the expiry. What it cannot end waits for the next pass.
+    pub(crate) async fn expire(&self) {
+        // ponytail: a scan of all orders; a partial index when there are many.
+        let due = self.query(self.db.query_all_raw(statement(
+            "SELECT id::text AS id, payment_id FROM orders
+             WHERE status = 'awaiting_payment' AND expires_at <= now() ORDER BY expires_at",
+            Vec::new(),
+        )));
+        let Ok(due) = due.await else { return };
+        if due.is_empty() {
+            return;
+        }
+        let secrets = match self.payments.secrets(&self.vault).await {
+            Ok(secrets) => secrets,
+            Err(error) => {
+                // Converting it logs it.
+                let _ = ApiError::from(error);
+                return;
+            }
+        };
+        for row in &due {
+            let (Ok(id), Ok(payment)) = (
+                column::<String>(row, "id"),
+                column::<String>(row, "payment_id"),
+            ) else {
+                return;
+            };
+            match self.payments.cancel(&secrets.api_secret, &payment).await {
+                // A failure is logged by `query`.
+                Closing::Closed => drop(self.query(end(&self.db, &id, "expired")).await),
+                Closing::NotOpen => {}
+                // ponytail: taken to be the provider, not this payment: the others
+                // would get the same. Go on to the next if one payment can fail alone.
+                Closing::Unavailable => return,
+            }
+        }
+    }
 }

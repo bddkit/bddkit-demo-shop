@@ -96,9 +96,10 @@ The API takes and returns JSON. An error has the form `{"error": {"code": "…",
 | `POST /api/v1/orders` | order the cart to `address` (`recipient`, `line1`, optional `line2`, `city`, `postcode`, two-letter `country`), signed; 201 with `payment_url` |
 | `GET /api/v1/orders` | the customer's orders, newest first, without addresses, signed |
 | `GET /api/v1/orders/{id}` | one order with its address, signed |
+| `POST /api/v1/orders/{id}/cancel` | cancel an order that waits for its payment, signed; the stock comes back, the cart does not |
 | `POST /webhooks/payment` | the payment provider's events, signed with `Payment-Signature`; a paid order sends a letter |
 
-A code lives 15 minutes and allows 5 attempts, a started login lives 60 seconds, a session 30 minutes, an order waits 15 minutes for its payment. These values and the addresses of the services are environment variables of the `shop` service in [`compose.yaml`](compose.yaml). [`src/config.rs`](src/config.rs) reads them.
+A code lives 15 minutes and allows 5 attempts, a started login lives 60 seconds, a session 30 minutes, an order waits 15 minutes for its payment and then expires. These values and the addresses of the services are environment variables of the `shop` service in [`compose.yaml`](compose.yaml). [`src/config.rs`](src/config.rs) reads them.
 
 ## Payment provider
 
