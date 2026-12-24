@@ -62,6 +62,24 @@ Feature: Cart
     Then the cart holds 3 of "BK-035"
     And the cart holds 2 of "CL-006-XS"
 
+  Scenario: A merge over the limit keeps what fits
+    A cart holds 50 different items. The guest's items come in SKU order until it is full.
+
+    Given a registered customer
+    And the customer confirms the address with the code from the letter
+    And the customer logs in
+    And the customer puts 1 of "BK-035" into the cart
+    When a guest fills a new cart with 50 different items
+    And the customer takes over the guest's cart
+    Then the cart takes over the items
+    When the customer opens the cart
+    Then the cart holds 50 different items
+    And the cart holds 1 of "BK-035"
+    And the cart holds 1 of "EL-049"
+    And the cart holds no "EL-050"
+    When the guest opens the cart
+    Then there is no such cart
+
   Scenario: A used token
     The guest's cart and its token are gone after the merge.
 

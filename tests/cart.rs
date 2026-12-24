@@ -152,18 +152,37 @@ async fn a_cart_holds_fifty_different_items() {
     );
     // An item that is there can still change.
     assert_eq!(put(shop, Some(&token), &skus[0], 2).await.0, 200);
+}
 
-    // A merge over the limit moves nothing.
+#[tokio::test]
+async fn a_merge_over_the_limit_keeps_what_fits() {
+    let (_, _, session) = logged_in(&stand_config().await).await;
+    let shop = &session.shop;
+    let skus = skus(51).await;
+    // `skus[49]` is in both carts, `skus[50]` only in the customer's.
+    assert_eq!(own_put(&session, &skus[49], 1).await.0, 200);
     assert_eq!(own_put(&session, &skus[50], 1).await.0, 200);
-    let (status, answer) = merge(&session, &token).await;
-    assert_eq!(
-        (status, &answer["error"]["code"]),
-        (422, &json!("cart_full"))
-    );
-    let (_, own) = signed(&session, "GET", "cart", String::new()).await;
-    assert_eq!(items(&own), [(skus[50].as_str(), 1)]);
-    let (status, _, left) = guest(shop, reqwest::Method::GET, "cart", Some(&token), "").await;
-    assert_eq!((status, items(&left).len()), (200, 50));
+    let mut fifty: Vec<(&str, i64)> = skus[..50].iter().map(|sku| (sku.as_str(), 1)).collect();
+    fifty[49].1 = 2;
+    // Put in backwards, so the order they came in is not SKU order.
+    fifty.reverse();
+    let token = guest_cart(shop, &fifty).await;
+
+    // One place short: the last new item in SKU order is dropped.
+    let (status, cart) = merge(&session, &token).await;
+    assert_eq!(status, 200, "{cart}");
+    let mut kept: Vec<(&str, i64)> = skus[..48].iter().map(|sku| (sku.as_str(), 1)).collect();
+    kept.extend([(skus[49].as_str(), 2), (skus[50].as_str(), 1)]);
+    assert_eq!(items(&cart), kept);
+    let (status, _, _) = guest(shop, reqwest::Method::GET, "cart", Some(&token), "").await;
+    assert_eq!(status, 404);
+
+    // A full cart still takes a larger quantity, and nothing new.
+    let token = guest_cart(shop, &[(&skus[0], 5), (&skus[48], 1)]).await;
+    let (status, cart) = merge(&session, &token).await;
+    assert_eq!(status, 200, "{cart}");
+    kept[0].1 = 5;
+    assert_eq!(items(&cart), kept);
 }
 
 #[tokio::test]

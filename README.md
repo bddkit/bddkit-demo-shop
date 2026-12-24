@@ -92,7 +92,7 @@ The API takes and returns JSON. An error has the form `{"error": {"code": "…",
 | `GET /api/v1/cart` | the cart with its amounts, signed or with `X-Cart-Token` |
 | `PUT /api/v1/cart/items/{sku}` | set `quantity`, 1 to 10; a guest's first one returns `X-Cart-Token` |
 | `DELETE /api/v1/cart/items/{sku}` | remove the item |
-| `POST /api/v1/cart/merge` | move the cart of the guest's `token` into the customer's, signed |
+| `POST /api/v1/cart/merge` | move the cart of the guest's `token` into the customer's, signed; an item in both keeps the larger quantity, new items are added in SKU order until the cart holds 50 different ones and the rest are dropped |
 | `POST /api/v1/orders` | order the cart to `address` (`recipient`, `line1`, optional `line2`, `city`, `postcode`, two-letter `country`), signed; 201 with `payment_url` |
 | `GET /api/v1/orders` | the customer's orders, newest first, without addresses, signed |
 | `GET /api/v1/orders/{id}` | one order with its address, signed |
