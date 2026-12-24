@@ -11,6 +11,8 @@ resources:
       base_url: http://127.0.0.1:8080
       default_headers:
         Content-Type: application/json
+      # The token of a guest's cart opens it.
+      sensitive_headers: [x-cart-token]
     mailpit:
       base_url: http://127.0.0.1:8025
     payment:
