@@ -242,8 +242,9 @@ async fn take(
 }
 
 /// Moves the items of a guest's cart into the customer's; for an item in both
-/// the larger quantity stays. The guest's cart is locked first, so of two
-/// merges of one token the second finds no cart.
+/// the larger quantity stays. New items come in SKU order until the cart is
+/// full and the rest are dropped with the guest's cart. That cart is locked
+/// first, so of two merges of one token the second finds no cart.
 async fn move_items(
     db: &DatabaseConnection,
     customer: &str,
@@ -254,18 +255,27 @@ async fn move_items(
         return Ok(Err(Refusal::NoCart));
     };
     let cart = customer_cart(&transaction, customer).await?;
+    // The items in both carts take no new place, so they go first.
     transaction
         .execute_raw(statement(
-            "INSERT INTO cart_items (cart_id, sku, quantity)
-             SELECT $2::uuid, sku, quantity FROM cart_items WHERE cart_id = $1::uuid
-             ON CONFLICT (cart_id, sku)
-             DO UPDATE SET quantity = greatest(cart_items.quantity, excluded.quantity)",
+            "UPDATE cart_items c SET quantity = greatest(c.quantity, g.quantity)
+             FROM cart_items g
+             WHERE g.cart_id = $1::uuid AND c.cart_id = $2::uuid AND c.sku = g.sku",
             vec![guest.clone().into(), cart.clone().into()],
         ))
         .await?;
-    if is_over_full(&transaction, &cart).await? {
-        return Ok(Err(Refusal::Full));
-    }
+    // `set` keeps a cart within the limit, so LIMIT is never negative.
+    transaction
+        .execute_raw(statement(
+            "INSERT INTO cart_items (cart_id, sku, quantity)
+             SELECT $2::uuid, sku, quantity FROM cart_items
+             WHERE cart_id = $1::uuid
+               AND sku NOT IN (SELECT sku FROM cart_items WHERE cart_id = $2::uuid)
+             ORDER BY sku
+             LIMIT $3 - (SELECT count(*) FROM cart_items WHERE cart_id = $2::uuid)",
+            vec![guest.clone().into(), cart.clone().into(), MAX_ITEMS.into()],
+        ))
+        .await?;
     transaction
         .execute_raw(statement(
             "DELETE FROM carts WHERE id = $1::uuid",
