@@ -38,7 +38,7 @@ Feature: What the shop may do in Vault
   Scenario: The shop reads the payment secrets and nothing else in KV
     The secrets shared with the payment provider are read-only to the shop.
 
-    Then vault should allow "read" on "secret/data/shop/payment"
-    And vault should deny "create, update, patch, delete" on "secret/data/shop/payment"
-    And vault should deny "read" on "secret/data/shop/other"
-    And vault should deny "read, list" on "secret/metadata/shop"
+    Then vault should allow "read" on "secret/shop/payment"
+    And vault should deny "create, update, patch, delete" on "secret/shop/payment"
+    And vault should deny "read" on "secret/shop/other"
+    And vault should deny "read, list" on "secret/shop"
