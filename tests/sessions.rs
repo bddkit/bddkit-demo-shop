@@ -5,95 +5,19 @@
 mod common;
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use axum::Router;
 use axum::body::Bytes;
 use axum::http::{HeaderMap, Method, StatusCode, Uri};
 use common::hawk_client::{self, Request};
-use common::{PASSWORD, closed, confirm, hex, post, register, shop, spawn, stand_config, start};
+use common::{Session, logged_in, login, request, send};
+use common::{closed, shop, spawn, stand_config};
 use serde_json::{Value, json};
-use shop::config::ServeConfig;
 
 const ME: &str = "/api/v1/me";
 const CURRENT: &str = "/api/v1/sessions/current";
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_secs()
-}
-
-/// A request of `shop`, signed now with a nonce of its own.
-fn request(shop: &str, method: &'static str, path: &'static str) -> Request {
-    static NONCE: AtomicU32 = AtomicU32::new(0);
-    let (host, port) = shop.rsplit_once(':').unwrap();
-    Request {
-        method,
-        path,
-        host: host.to_owned(),
-        port: port.parse().unwrap(),
-        body: "",
-        ts: now(),
-        nonce: format!("nonce-{}", NONCE.fetch_add(1, Ordering::Relaxed)),
-    }
-}
-
-/// The status and the body of `signed` sent with this `Authorization`.
-async fn send(shop: &str, signed: &Request, authorization: Option<&str>) -> (u16, Value) {
-    let method = signed.method.parse().unwrap();
-    let mut request = reqwest::Client::new()
-        .request(method, format!("http://{shop}{}", signed.path))
-        .header("content-type", "application/json; charset=utf-8")
-        .body(signed.body);
-    if let Some(authorization) = authorization {
-        request = request.header("authorization", authorization);
-    }
-    let response = request.send().await.unwrap();
-    let status = response.status().as_u16();
-    let body = response.text().await.unwrap();
-    (status, serde_json::from_str(&body).unwrap_or_default())
-}
-
-struct Session {
-    shop: String,
-    id: String,
-    key: String,
-}
-
-impl Session {
-    async fn call(&self, signed: &Request) -> (u16, Value) {
-        let header = hawk_client::header(&self.id, &self.key, signed);
-        send(&self.shop, signed, Some(&header)).await
-    }
-
-    async fn get_me(&self) -> u16 {
-        self.call(&request(&self.shop, "GET", ME)).await.0
-    }
-}
-
-/// Logs a confirmed customer in.
-async fn login(shop: &str, email: &str) -> Session {
-    let (finish, proof) = start(shop, email, PASSWORD).await;
-    let (status, answer) = post(shop, "auth/srp/finish", &finish.to_string()).await;
-    assert_eq!(status, 200, "{answer}");
-    Session {
-        shop: shop.to_owned(),
-        id: answer["session_id"].as_str().unwrap().to_owned(),
-        key: hex(&proof.key),
-    }
-}
-
-/// A shop over the stand with one confirmed customer logged in.
-async fn logged_in(config: &ServeConfig) -> (String, String, Session) {
-    let shop = spawn(shop::app(config).await.unwrap()).await;
-    let (id, email) = register(&shop).await;
-    confirm(&id).await;
-    let session = login(&shop, &email).await;
-    (id, email, session)
-}
 
 fn unauthorized(answer: &(u16, Value)) {
     assert_eq!(
@@ -125,6 +49,11 @@ async fn a_request_without_a_readable_signature_is_401() {
         }
         let header = hawk_client::header("none", &"0".repeat(64), &signed);
         unauthorized(&send(&shop, &signed, Some(&header)).await);
+        // Over the limit of a body: still 401, signed or not.
+        let mut large = signed.clone();
+        large.body = "x".repeat(17 * 1024).leak();
+        unauthorized(&send(&shop, &large, None).await);
+        unauthorized(&send(&shop, &large, Some(&header)).await);
     }
 }
 

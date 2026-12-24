@@ -14,3 +14,12 @@ Feature: The seed loaded again
     And I should have "product_variants" with "sku: BK-035, stock: 1234"
     # Back to what it was, for the next run.
     And I update "product_variants" with "stock: <<seeded_stock>>" where "sku: BK-035"
+
+  Scenario: A cart survives the seed load
+    The seed changes the catalog and leaves the carts.
+
+    When a guest puts 2 of "BK-035" into a new cart
+    And I run the command "docker compose exec -T shop shop migrate --seed"
+    Then the command exit code is 0
+    When the guest opens the cart
+    Then the cart holds 2 of "BK-035"

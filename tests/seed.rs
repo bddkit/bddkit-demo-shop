@@ -28,7 +28,11 @@ async fn what_left_the_seed_is_deleted_and_stock_stays() {
          INSERT INTO product_variants VALUES ('GONE-1', 'gone', '{}', 1);
          INSERT INTO product_variants VALUES ('GONE-2', 'zephyr-handbook', '{}', 1);
          UPDATE products SET price_cents = 1 WHERE slug = 'zephyr-handbook';
-         UPDATE product_variants SET stock = 7 WHERE sku = 'BK-035';",
+         UPDATE product_variants SET stock = 7 WHERE sku = 'BK-035';
+         DELETE FROM carts WHERE token_hash = 'seed-test';
+         INSERT INTO carts (token_hash) VALUES ('seed-test');
+         INSERT INTO cart_items SELECT id, 'GONE-2', 1 FROM carts WHERE token_hash = 'seed-test';
+         INSERT INTO cart_items SELECT id, 'BK-035', 1 FROM carts WHERE token_hash = 'seed-test';",
     )
     .await;
 
@@ -41,6 +45,11 @@ async fn what_left_the_seed_is_deleted_and_stock_stays() {
     let price = "SELECT price_cents FROM products WHERE slug = 'zephyr-handbook'";
     assert_eq!(number(&db, price).await, 5000);
     assert_eq!(number(&db, stock).await, 7);
+    // A cart loses the item whose variant left, and keeps the rest.
+    let left = "SELECT count(*) FROM cart_items i JOIN carts c ON c.id = i.cart_id
+                WHERE c.token_hash = 'seed-test'";
+    assert_eq!(number(&db, left).await, 1);
+    run(&db, "DELETE FROM carts WHERE token_hash = 'seed-test'").await;
     run(
         &db,
         &format!("UPDATE product_variants SET stock = {seeded} WHERE sku = 'BK-035'"),

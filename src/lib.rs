@@ -1,3 +1,4 @@
+mod cart;
 mod catalog;
 pub mod config;
 mod customers;
@@ -16,7 +17,7 @@ use std::time::Duration;
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::http::StatusCode;
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, post, put};
 use lettre::{AsyncSmtpTransport, Tokio1Executor};
 use reqwest::Url;
 use sea_orm::{
@@ -80,6 +81,12 @@ pub async fn app(config: &ServeConfig) -> Result<Router, Box<dyn std::error::Err
         .route("/api/v1/auth/srp/finish", post(login::finish))
         .route("/api/v1/me", get(sessions::me))
         .route("/api/v1/sessions/current", delete(sessions::logout))
+        .route("/api/v1/cart", get(cart::show))
+        .route(
+            "/api/v1/cart/items/{sku}",
+            put(cart::put).delete(cart::delete),
+        )
+        .route("/api/v1/cart/merge", post(cart::merge))
         .fallback(async || ApiError::new(StatusCode::NOT_FOUND, "not_found", "no such route"))
         .method_not_allowed_fallback(async || {
             ApiError::new(
