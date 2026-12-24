@@ -2,18 +2,29 @@
 
 A small shop that shows what one [bddkit](https://github.com/bddkit/bddkit) scenario can cover: an HTTP API, the letter it sends, and, in separate files, its database and Vault. The shop is an ordinary Rust service (axum, SeaORM, Postgres, Vault transit) with no hooks for tests. It has a read-only product catalog, a cart for guests and customers, registration with email confirmation, SRP-6a login and Hawk-signed sessions. A customer orders the cart, and the shop creates a payment at a payment provider of its own, which takes test cards.
 
-The onboarding scenario, from [`acceptance/shop/sessions.feature`](acceptance/shop/sessions.feature):
+The purchase, from [`acceptance/shop/purchase.feature`](acceptance/shop/purchase.feature):
 
 ```gherkin
-  Scenario: Onboarding, from registration to the profile
-    Given a registered customer
-    When the customer confirms the address with the code from the letter
-    Then the address is confirmed
-    When the customer logs in
-    Then the customer sees the profile
+  Scenario: From a guest's cart to a paid order with its letter
+    The provider tells the shop about the payment a moment after the card is taken.
+
+    When a guest puts 1 of "BK-035" into a new cart
+    And a registered customer
+    And the customer confirms the address with the code from the letter
+    And the customer logs in
+    And the customer takes over the guest's cart
+    Then the cart takes over the items
+    When the customer orders the cart
+    Then the order is placed
+    When the customer pays with the card "4242424242424242"
+    Then the card is taken for processing
+    And the order becomes "paid"
+    And the letter of the paid order lists 1 of "BK-035", "54.90" EUR in all
 ```
 
-The steps are Gherkin step templates from [`acceptance/steps/`](acceptance/steps/). Behind them the customer registers with an SRP verifier, the code is read from the letter, the login proves the password without sending it, and the profile request is signed with the key that the login agreed on. The files in [`acceptance/internals/`](acceptance/internals/) check that personal data is stored as Vault ciphertexts, how the payment provider behaves, and what the Vault policies allow and deny.
+The steps are Gherkin step templates from [`acceptance/steps/`](acceptance/steps/). Behind them a guest puts a book into a cart, which a token names. The customer registers with an SRP verifier, reads the confirmation code from the letter, logs in without sending the password and takes over the guest's cart with a request signed with the key that the login agreed on. The order creates a payment at the provider, the card goes to the provider, and the provider tells the shop the result in a signed webhook. The last step reads the letter of the paid order. The book costs 50.00 EUR and delivery 4.90 EUR, which is free from 100.00 EUR; prices include 21% VAT.
+
+The other scenarios in [`acceptance/shop/`](acceptance/shop/) cover the catalog, the cart, accounts, sessions, orders and cancelling, for example [onboarding](acceptance/shop/sessions.feature). The files in [`acceptance/internals/`](acceptance/internals/) check what the database holds, that personal data is stored as Vault ciphertexts, how the payment provider and the webhook behave, and what the Vault policies allow and deny.
 
 ## Run it
 
@@ -43,6 +54,20 @@ To check the configuration and probe the stand without running the scenarios:
 ```sh
 bddkit doctor --config acceptance/bddkit.yaml --live
 ```
+
+## The stand
+
+[`compose.yaml`](compose.yaml) starts these services. The ports are on 127.0.0.1.
+
+| Service | Port | What it is |
+| --- | --- | --- |
+| `shop` | 8080 | the shop's API and the payment webhook |
+| `payment-provider` | 8081 | the payment provider of the stand, with test cards |
+| `postgres` | 5432 | the database, on tmpfs |
+| `vault` | 8200 | Vault in dev mode: the keys of personal data and the payment secrets |
+| `mailpit` | 8025 | takes the shop's letters and shows them |
+| `migrate` | | runs once: migrations and the seed |
+| `vault-init` | | runs once: keys, secrets, policies and AppRoles |
 
 ## Maintenance suite
 
@@ -90,7 +115,7 @@ The API takes and returns JSON. An error has the form `{"error": {"code": "…",
 | `GET /api/v1/me` | the profile, signed |
 | `DELETE /api/v1/sessions/current` | log out, signed |
 | `GET /api/v1/cart` | the cart with its amounts, signed or with `X-Cart-Token` |
-| `PUT /api/v1/cart/items/{sku}` | set `quantity`, 1 to 10; a guest's first one returns `X-Cart-Token` |
+| `PUT /api/v1/cart/items/{sku}` | set `quantity`, 1 to 10, in a cart of up to 50 different items; a guest's first one returns `X-Cart-Token` |
 | `DELETE /api/v1/cart/items/{sku}` | remove the item |
 | `POST /api/v1/cart/merge` | move the cart of the guest's `token` into the customer's, signed; an item in both keeps the larger quantity, new items are added in SKU order until the cart holds 50 different ones and the rest are dropped |
 | `POST /api/v1/orders` | order the cart to `address` (`recipient`, `line1`, optional `line2`, `city`, `postcode`, two-letter `country`), signed; 201 with `payment_url` |
@@ -117,6 +142,40 @@ The API secret goes in `Authorization: Bearer <secret>`. The card `4242424242424
 The result is also posted to `PAYMENT_WEBHOOK_URL` as `payment.paid` or `payment.declined` with `id`, `type`, `payment_id`, `reference`, `amount_cents` and `currency`. The header is `Payment-Signature: t=<unix seconds>,v1=<hex>`: HMAC-SHA-256 over `<t>.<raw body>` with the webhook secret as text. Anything but a 2xx is retried for 5 minutes with pauses from 1 to 10 seconds, signed anew each time, and every attempt is one log line. The shop takes it at `POST /webhooks/payment` and refuses a signature that is wrong or more than 5 minutes from its clock.
 
 Both secrets are in KV v2 at `secret/shop/payment`, fields `api_secret` and `webhook_secret`. The provider reads them before each use. When Vault does not answer or refuses, it goes on with the values it read last; with none, the API answers 503 and a delivery waits for the next attempt.
+
+## How a scenario signs a webhook
+
+A scenario can play the provider. From [`acceptance/internals/webhook.feature`](acceptance/internals/webhook.feature), after a `Background` that places an order:
+
+```gherkin
+  Scenario: A signed webhook is accepted
+    The scenario knows the secret, so the shop believes it.
+
+    Given a payment event "payment.paid" of 5490 cents
+    And the event is signed with the webhook secret
+    When the shop receives the event
+    Then the webhook is accepted
+    And I should have "orders" with "id: <<order_id>>, status: paid, paid_at!: <<null>>"
+    And the letter of the paid order lists 1 of "BK-035", "54.90" EUR in all
+```
+
+The webhook steps are in [`acceptance/steps/webhook.feature`](acceptance/steps/webhook.feature). `a payment event` writes the event into the variable `webhook_body`. `the event is signed with the webhook secret` reads `webhook_secret` from Vault, takes the current time from `<<live_now(unix)>>` and calls this template, which uses the `script` plugin:
+
+```gherkin
+  @imports(webhook_body,signing_secret,signed_at)
+  @exports(signature)
+  Scenario: the signature is computed
+    The value of `Payment-Signature`: HMAC-SHA-256 over `<t>.<body>`.
+
+    When I execute script to "signature":
+      """
+      let t = vars.signed_at;
+      let mac = hex(hmac_sha256(vars.signing_secret, t + "." + vars.webhook_body));
+      `t=${t},v1=${mac}`
+      """
+```
+
+`the shop receives the event` sends `webhook_body` with `Payment-Signature` set to the result, so the bytes that were signed are the bytes that are sent. The same file signs with a forged secret and with a time 6 minutes old, both of which the shop refuses.
 
 ## Where to look
 
@@ -160,10 +219,17 @@ These are deliberate for a demo.
 
 - Registered addresses can be discovered. Registration answers 409 `email_taken`, and the start of a login answers 401 for an unknown address and 200 for a registered one.
 - No route has a rate limit. `resend-code` can be called any number of times for an unconfirmed address, and each new code gets 5 fresh attempts, so the limit on attempts holds per code only.
+- Guest carts are never cleaned up.
+- There are no refunds, one currency (EUR) and one VAT rate (21%).
+- The payment provider keeps payments in memory. After a restart it has forgotten them, and the payment link of an open order no longer works. The shop takes a payment that the provider does not know for a closed one, so the order expires and its stock comes back, even if the card was taken and the webhook had not arrived.
+- The provider gives up a webhook after 5 minutes. If that was `payment.paid`, the order stays `awaiting_payment` and holds its stock: the provider refuses to cancel a paid payment, so the order can be neither cancelled nor expired.
+- A repeated `payment.declined` moves the recorded time of the decline. No event ids are stored.
+- The shop and the provider share `api_secret` and `webhook_secret` through Vault.
+- `shop pii rewrap` can miss a registration or a checkout that encrypted before a key rotation and stored its row after the command had passed it. Before older key versions are forbidden, run the command again once the requests that started before the rotation have finished.
 - Unconfirmed logins, sessions and nonces live in the memory of the shop. It runs as one instance, and a restart logs everyone out.
 - Vault runs in dev mode with a fixed root token and fixed AppRole credentials, and Postgres runs on tmpfs. All ports are bound to 127.0.0.1.
 - The shop speaks plain HTTP, and so do its calls to Vault. Letters go over SMTP without TLS or authentication.
-- Letters are not retried. A registration succeeds even if its letter is lost; `resend-code` sends another.
+- Letters are not retried. A registration succeeds even if its letter is lost; `resend-code` sends another. A lost letter of a paid order is never sent again.
 - The SRP implementation is the crate `srp`, pinned at the pre-release `0.7.0-rc.3`. It has had no independent security audit.
 
 ## License
