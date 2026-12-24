@@ -52,7 +52,7 @@ bddkit doctor --config acceptance/bddkit.yaml --live
 bddkit run --config acceptance/maintenance/bddkit.maintenance.yaml
 ```
 
-It changes the whole stand, so nothing else should use the stand meanwhile. It rotates the key `shop-pii`, moves the stored ciphertexts, to the new version with `shop pii rewrap`, forbids decryption with older versions, loads the seed again over a changed stock, pauses the Vault container three times and the payment provider once. One of the pauses is made by a second `bddkit run`, on [`acceptance/killed-run/`](acceptance/killed-run/), which is then killed with SIGKILL. It uses the `exec` plugin to call `docker compose`, and `bddkit` on the `PATH` for the second run. It can be run again on the same stand.
+It changes the whole stand, so nothing else should use the stand meanwhile. It rotates the key `shop-pii`, moves the stored ciphertexts, the delivery addresses of orders among them, to the new version with `shop pii rewrap`, forbids decryption with older versions, loads the seed again over a changed stock, pauses the Vault container three times and the payment provider once. One of the pauses is made by a second `bddkit run`, on [`acceptance/killed-run/`](acceptance/killed-run/), which is then killed with SIGKILL. It uses the `exec` plugin to call `docker compose`, and `bddkit` on the `PATH` for the second run. It can be run again on the same stand.
 
 A guard process, [`acceptance/maintenance/guard.sh`](acceptance/maintenance/guard.sh), unpauses Vault or the payment provider when the scenario ends, passed or failed, or when `bddkit` is killed. If the guard was killed too and a container stayed paused (registration answers 503 `vault_unavailable`, or checkout 503 `payment_unavailable`), unpause that one:
 
