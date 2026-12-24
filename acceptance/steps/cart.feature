@@ -29,6 +29,61 @@ Feature: Cart steps
     When I request "/api/v1/cart/items/<<sku>>" using HTTP PUT
     Then the response code is 200
 
+  @exports(cart_secret)
+  Scenario: a guest fills a new cart with 50 different items
+    One of each from "EL-001" to "EL-050".
+
+    Given a guest puts 1 of "EL-001" into a new cart
+    And the guest puts 1 of "EL-002" into the cart
+    And the guest puts 1 of "EL-003" into the cart
+    And the guest puts 1 of "EL-004" into the cart
+    And the guest puts 1 of "EL-005" into the cart
+    And the guest puts 1 of "EL-006" into the cart
+    And the guest puts 1 of "EL-007" into the cart
+    And the guest puts 1 of "EL-008" into the cart
+    And the guest puts 1 of "EL-009" into the cart
+    And the guest puts 1 of "EL-010" into the cart
+    And the guest puts 1 of "EL-011" into the cart
+    And the guest puts 1 of "EL-012" into the cart
+    And the guest puts 1 of "EL-013" into the cart
+    And the guest puts 1 of "EL-014" into the cart
+    And the guest puts 1 of "EL-015" into the cart
+    And the guest puts 1 of "EL-016" into the cart
+    And the guest puts 1 of "EL-017" into the cart
+    And the guest puts 1 of "EL-018" into the cart
+    And the guest puts 1 of "EL-019" into the cart
+    And the guest puts 1 of "EL-020" into the cart
+    And the guest puts 1 of "EL-021" into the cart
+    And the guest puts 1 of "EL-022" into the cart
+    And the guest puts 1 of "EL-023" into the cart
+    And the guest puts 1 of "EL-024" into the cart
+    And the guest puts 1 of "EL-025" into the cart
+    And the guest puts 1 of "EL-026" into the cart
+    And the guest puts 1 of "EL-027" into the cart
+    And the guest puts 1 of "EL-028" into the cart
+    And the guest puts 1 of "EL-029" into the cart
+    And the guest puts 1 of "EL-030" into the cart
+    And the guest puts 1 of "EL-031" into the cart
+    And the guest puts 1 of "EL-032" into the cart
+    And the guest puts 1 of "EL-033" into the cart
+    And the guest puts 1 of "EL-034" into the cart
+    And the guest puts 1 of "EL-035" into the cart
+    And the guest puts 1 of "EL-036" into the cart
+    And the guest puts 1 of "EL-037" into the cart
+    And the guest puts 1 of "EL-038" into the cart
+    And the guest puts 1 of "EL-039" into the cart
+    And the guest puts 1 of "EL-040" into the cart
+    And the guest puts 1 of "EL-041" into the cart
+    And the guest puts 1 of "EL-042" into the cart
+    And the guest puts 1 of "EL-043" into the cart
+    And the guest puts 1 of "EL-044" into the cart
+    And the guest puts 1 of "EL-045" into the cart
+    And the guest puts 1 of "EL-046" into the cart
+    And the guest puts 1 of "EL-047" into the cart
+    And the guest puts 1 of "EL-048" into the cart
+    And the guest puts 1 of "EL-049" into the cart
+    And the guest puts 1 of "EL-050" into the cart
+
   @imports(cart_secret)
   Scenario: the guest removes "{sku:text}" from the cart
     Takes one item out.
@@ -120,6 +175,12 @@ Feature: Cart steps
 
     Then the response code is 200
     And the JSON node "items[sku='<<sku>>']" should not exist
+
+  Scenario: the cart holds 50 different items
+    Checks that the answered cart is full.
+
+    Then the response code is 200
+    And the JSON node "items" should have 50 elements
 
   Scenario: the cart is empty
     Checks that there is nothing in the answered cart.
