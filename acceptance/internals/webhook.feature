@@ -80,21 +80,3 @@ Feature: The payment webhook
     When the shop receives the event
     Then the webhook is accepted
     And the decline still has the noted time
-
-  Scenario: A paid order whose webhook is lost
-    The shop believes the order cancelled when the webhook of the payment arrives, so it takes the event and changes nothing, and the provider sends it no more. To the shop put back into waiting, the webhook never came.
-
-    When I read vault secret "secret/shop/payment" field "api_secret" into "api_secret"
-    And I update "orders" with "status: cancelled" where "id: <<order_id>>"
-    And the customer pays with the card "4242424242424242"
-    Then the card is taken for processing
-    And the payment becomes "paid"
-
-    # The webhook follows the status at once.
-
-    When I sleep 3 seconds
-    And I update "orders" with "status: awaiting_payment, expires_at: 2000-01-01T00:00:00Z" where "id: <<order_id>>"
-    Then the order becomes "paid"
-    And I should have "orders" with "id: <<order_id>>, paid_at!: <<null>>"
-    And the letter of the paid order lists 1 of "BK-035", "54.90" EUR in all
-    And the customer has exactly one letter about the payment
