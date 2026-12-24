@@ -9,7 +9,7 @@ Feature: The shop while Vault does not answer
     # Safety net
     # A background process unpauses Vault if the scenario fails while Vault is paused.
 
-    Given I start the "vault guard" process running "trap 'docker compose unpause vault; exit 0' TERM; echo ready; while :; do sleep 1; done"
+    Given I start the "vault guard" process running "exec sh acceptance/maintenance/guard.sh vault"
     And I expect the next assertion to pass within 10 seconds
     Then the "vault guard" process output contains "ready"
 
