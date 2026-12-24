@@ -1,5 +1,5 @@
 //! The payment webhook where a scenario cannot reach: the same event at the same
-//! time, and orders in states no request leads to yet. Needs the stand's
+//! time, and closed orders written straight into the database. Needs the stand's
 //! Postgres, migrated, and Vault. A stand-in takes the letters.
 
 mod common;
