@@ -35,11 +35,6 @@ pub struct Registration {
 impl Registration {
     /// The address to write to, once every field is acceptable.
     fn check(&self) -> Result<Address, ApiError> {
-        let text = |value: &str, max: usize| {
-            !value.trim().is_empty()
-                && value.chars().count() <= max
-                && !value.chars().any(char::is_control)
-        };
         if !text(&self.name, 200) {
             return Err(invalid("name is 1 to 200 characters"));
         }
@@ -73,6 +68,11 @@ pub struct Confirmation {
 #[serde(deny_unknown_fields)]
 pub struct Resend {
     email: String,
+}
+
+/// 1 to `max` characters that can be shown on a line.
+pub(crate) fn text(value: &str, max: usize) -> bool {
+    !value.trim().is_empty() && value.chars().count() <= max && !value.chars().any(char::is_control)
 }
 
 pub(crate) fn invalid(message: &str) -> ApiError {

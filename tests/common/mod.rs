@@ -50,6 +50,10 @@ pub async fn shop(postgres: &str, vault: &str) -> String {
         code_attempts: 5,
         login_ttl: Duration::from_secs(60),
         session_ttl: Duration::from_secs(1800),
+        // Nothing listens there: a test of orders puts its own provider here.
+        payment_url: "http://127.0.0.1:1".to_owned(),
+        secret_ttl: Duration::from_secs(5),
+        order_ttl: Duration::from_secs(900),
     };
     spawn(shop::app(&config).await.unwrap()).await
 }
@@ -76,6 +80,10 @@ pub async fn stand_config() -> ServeConfig {
         code_attempts: 5,
         login_ttl: Duration::from_secs(60),
         session_ttl: Duration::from_secs(1800),
+        // Nothing listens there: a test of orders puts its own provider here.
+        payment_url: "http://127.0.0.1:1".to_owned(),
+        secret_ttl: Duration::from_secs(5),
+        order_ttl: Duration::from_secs(900),
     }
 }
 

@@ -1,5 +1,5 @@
-# Key rotation, a second seed load and a paused Vault, run after ../bddkit.yaml on the stand of
-# ../../compose.yaml: it changes the whole stand.
+# Key rotation, a second seed load, a paused Vault and a paused payment provider, run after
+# ../bddkit.yaml on the stand of ../../compose.yaml: it changes the whole stand.
 paths: [.]
 templates: [../steps/]
 
