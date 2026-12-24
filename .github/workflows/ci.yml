@@ -42,6 +42,7 @@ jobs:
       # After the stand: the Vault tests need it, set up by `vault-init`.
       - run: cargo test --workspace --locked
       - name: Install bddkit and its plugins
+        id: bddkit
         run: |
           acceptance/install-bddkit.sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -52,6 +53,8 @@ jobs:
           # Warnings leave the exit code at 0; the summary must name none.
           grep -qx 'no problems found' doctor.txt
       - name: bddkit run
+        # Also after a failed doctor, so that the run shows what fails.
+        if: ${{ !cancelled() && steps.bddkit.outcome == 'success' }}
         run: bddkit run --config acceptance/bddkit.yaml
 
       # After the main run: it rotates the key, loads the seed again and pauses

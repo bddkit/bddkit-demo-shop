@@ -34,7 +34,7 @@ services:
       timeout: 3s
       retries: 30
 
-  # One-shot: transit, the keys, the policy and the shop's AppRole.
+  # One-shot: transit, the keys, the payment secrets, the policies and AppRoles.
   vault-init:
     image: hashicorp/vault:2.2.2
     entrypoint: ["sh", "/vault-init/init.sh"]
@@ -69,8 +69,38 @@ services:
       postgres:
         condition: service_healthy
 
+  # The payment provider. It keeps payments in memory.
+  payment-provider:
+    image: bddkit-demo-shop
+    pull_policy: never
+    init: true
+    entrypoint: ["payment-provider"]
+    environment:
+      PAYMENT_LISTEN_ADDR: 0.0.0.0:8081
+      # Where the customer pays: the address as the host sees it.
+      PAYMENT_PUBLIC_URL: http://127.0.0.1:8081
+      PAYMENT_WEBHOOK_URL: http://shop:8080/webhooks/payment
+      PAYMENT_RESULT_DELAY_MS: "500"
+      VAULT_ADDR: http://vault:8200
+      # Set by `vault-init`, fixed for the local stand.
+      VAULT_ROLE_ID: payment-dev-role-id
+      VAULT_SECRET_ID: payment-dev-secret-id
+    ports:
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      # `migrate` builds the image.
+      migrate:
+        condition: service_completed_successfully
+      vault-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/healthz"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
   shop:
-    # Built by `migrate`; one build for both.
+    # Built by `migrate`; one build for all.
     image: bddkit-demo-shop
     pull_policy: never
     init: true

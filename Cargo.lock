@@ -1675,6 +1675,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "payment-provider"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "hmac",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
