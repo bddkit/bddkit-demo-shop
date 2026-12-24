@@ -109,3 +109,9 @@ Feature: Catalog
 
     When I open the product "no-such-thing"
     Then there is no such product
+
+  Scenario: Too many filters
+    A request may filter on at most ten attributes.
+
+    When I filter the catalog by eleven attributes
+    Then the filters are refused
