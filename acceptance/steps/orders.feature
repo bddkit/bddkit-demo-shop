@@ -163,13 +163,6 @@ Feature: Order steps
       {"id": "<<order_id>>", "status": "<<status>>"}
       """
 
-  @imports(order_id)
-  Scenario: the shop learns of the decline
-    Waits for the provider's word that the card was declined. The API does not show it.
-
-    Then I expect the next assertion to pass within 10 seconds
-    And I should have "orders" with "id: <<order_id>>, last_decline_at!: <<null>>"
-
   @imports(order_id,customer_email)
   Scenario: the letter of the paid order lists {quantity:uint} of "{sku:text}", "{total:text}" EUR in all
     Reads the letter about the payment and checks what it says.

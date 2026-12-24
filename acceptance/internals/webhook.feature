@@ -57,3 +57,12 @@ Feature: The payment webhook
     When the shop receives the event
     Then the webhook is accepted
     And the customer has exactly one letter about the payment
+
+  Scenario: A declined card is recorded
+    The order stays open for another card.
+
+    Given a payment event "payment.declined" of 5490 cents
+    And the event is signed with the webhook secret
+    When the shop receives the event
+    Then the webhook is accepted
+    And the decline is recorded and the order still waits

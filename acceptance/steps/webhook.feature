@@ -100,6 +100,12 @@ Feature: Webhook steps
 
     Then I should have "orders" with "id: <<order_id>>, status: awaiting_payment, paid_at: <<null>>"
 
+  @imports(order_id)
+  Scenario: the decline is recorded and the order still waits
+    Checks the database: the time of the decline is kept.
+
+    Then I should have "orders" with "id: <<order_id>>, status: awaiting_payment, last_decline_at!: <<null>>"
+
   @imports(customer_email)
   Scenario: the customer has exactly one letter about the payment
     Waits for the letter, then gives a second one time to arrive.

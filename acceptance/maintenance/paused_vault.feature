@@ -1,7 +1,7 @@
 @serial(maintenance)
 Feature: The shop while Vault does not answer
 
-  Vault is paused, not stopped: a stop would erase the keys of a dev-mode server. Each pause holds one request, and what came back is asserted after the unpause. A step that fails inside a pause still cannot leave Vault paused: the guard process unpauses it when the scenario ends, passed or failed, or when `bddkit` itself is killed.
+  Vault is paused, not stopped: a stop would erase the keys of a dev-mode server. Each pause holds one request or one delivery of the payment provider, and the order or the answer is asserted after the unpause. A step that fails inside a pause still cannot leave Vault paused: the guard process unpauses it when the scenario ends, passed or failed, or when `bddkit` itself is killed.
 
   Scenario: Registration is refused, the catalog works, and registration works again
     An outage of Vault stops only what needs Vault.

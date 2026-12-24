@@ -29,9 +29,8 @@ Feature: Purchase
     Then the order is placed
     When the customer pays with the card "4000000000000002"
     Then the card is taken for processing
-    And the shop learns of the decline
     And the order becomes "awaiting_payment"
-    When the customer pays with the card "4242424242424242"
+    When the customer pays with another card "4242424242424242"
     Then the card is taken for processing
     And the order becomes "paid"
     And the letter of the paid order lists 1 of "BK-035", "54.90" EUR in all
