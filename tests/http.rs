@@ -122,6 +122,18 @@ async fn a_malformed_catalog_filter_is_422() {
 }
 
 #[tokio::test]
+async fn ten_attribute_filters_are_the_most() {
+    let shop = shop(&closed().await, &closed().await).await;
+    // Ten pass the check and fail at Postgres, which is closed.
+    for (count, status, code) in [(10, 503, "unavailable"), (11, 422, "invalid_filter")] {
+        let query: Vec<String> = (0..count).map(|i| format!("attr.a{i}=x")).collect();
+        let path = format!("/api/v1/products?{}", query.join("&"));
+        let (got, body) = call(reqwest::Method::GET, &shop, &path).await;
+        assert_eq!((got, &body["error"]["code"]), (status, &json!(code)));
+    }
+}
+
+#[tokio::test]
 async fn a_slug_no_product_can_have_is_404() {
     let shop = shop(&closed().await, &closed().await).await;
     for path in ["/api/v1/products/%00", "/api/v1/products/%FF"] {
