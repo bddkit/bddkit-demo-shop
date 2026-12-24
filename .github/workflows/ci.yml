@@ -46,6 +46,7 @@ jobs:
           acceptance/install-bddkit.sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: bddkit doctor
+        id: doctor
         run: |
           bddkit doctor --config acceptance/bddkit.yaml --live | tee doctor.txt
           # Warnings leave the exit code at 0; the summary must name none.
@@ -55,10 +56,13 @@ jobs:
 
       # After the main run: it rotates the key and pauses Vault for the whole stand.
       - name: bddkit doctor (maintenance)
+        if: ${{ !cancelled() && steps.doctor.outcome == 'success' }}
         run: |
           bddkit doctor --config acceptance/maintenance/bddkit.maintenance.yaml --live | tee doctor.txt
           grep -qx 'no problems found' doctor.txt
+      # Also after a failed main run, so one CI run reports both suites.
       - name: bddkit run (maintenance)
+        if: ${{ !cancelled() && steps.doctor.outcome == 'success' }}
         run: bddkit run --config acceptance/maintenance/bddkit.maintenance.yaml
       # Again on the same stand: the run must be repeatable.
       - name: bddkit run (maintenance, again)
