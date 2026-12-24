@@ -126,7 +126,7 @@ The API takes and returns JSON. An error has the form `{"error": {"code": "…",
 
 A code lives 15 minutes and allows 5 attempts, a started login lives 60 seconds, a session 30 minutes, an order waits 15 minutes for its payment and then expires. These values and the addresses of the services are environment variables of the `shop` service in [`compose.yaml`](compose.yaml). [`src/config.rs`](src/config.rs) reads them.
 
-If the provider refuses to close the payment of such an order, the shop asks for the payment: a paid one makes the order paid and sends the letter, with the checks of `payment.paid`, so an order whose webhook never arrived is not left waiting.
+If the provider refuses to close the payment of an order past its deadline, the shop asks for the payment: a paid one makes the order paid and sends the letter, with the checks of `payment.paid`, so an order whose webhook never arrived is not left waiting.
 
 ## Payment provider
 
@@ -223,6 +223,7 @@ These are deliberate for a demo.
 - No route has a rate limit. `resend-code` can be called any number of times for an unconfirmed address, and each new code gets 5 fresh attempts, so the limit on attempts holds per code only.
 - Guest carts are never cleaned up.
 - There are no refunds, one currency (EUR) and one VAT rate (21%).
+- A paid payment whose amount or currency differs from the order leaves the order `awaiting_payment`, holding its stock. After the deadline, every expiry pass logs it.
 - The payment provider keeps payments in memory. After a restart it has forgotten them, and the payment link of an open order no longer works. The shop takes a payment that the provider does not know for a closed one, so the order expires and its stock comes back, even if the card was taken and the webhook had not arrived.
 - The shop and the provider share `api_secret` and `webhook_secret` through Vault.
 - `shop pii rewrap` can miss a registration or a checkout that encrypted before a key rotation and stored its row after the command had passed it. Before older key versions are forbidden, run the command again once the requests that started before the rotation have finished.
