@@ -53,6 +53,7 @@ pub async fn shop(postgres: &str, vault: &str) -> String {
         session_ttl: Duration::from_secs(1800),
         // Nothing listens there: a test of orders puts its own provider here.
         payment_url: "http://127.0.0.1:1".to_owned(),
+        public_url: "http://127.0.0.1:8080".to_owned(),
         secret_ttl: Duration::from_secs(5),
         order_ttl: Duration::from_secs(900),
         webhook_tolerance: Duration::from_secs(300),
@@ -85,6 +86,7 @@ pub async fn stand_config() -> ServeConfig {
         session_ttl: Duration::from_secs(1800),
         // Nothing listens there: a test of orders puts its own provider here.
         payment_url: "http://127.0.0.1:1".to_owned(),
+        public_url: "http://127.0.0.1:8080".to_owned(),
         secret_ttl: Duration::from_secs(5),
         order_ttl: Duration::from_secs(900),
         webhook_tolerance: Duration::from_secs(300),

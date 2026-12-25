@@ -70,6 +70,34 @@ async fn the_profile_is_decrypted_for_a_signed_request() {
     );
 }
 
+/// The status of `GET /me` sent for `Host: shop.test`, without a port, and
+/// signed for `port`.
+async fn me_of_shop_test(session: &Session, port: u16, proto: Option<&str>) -> u16 {
+    let mut signed = request(&session.shop, "GET", ME);
+    signed.host = "shop.test".to_owned();
+    signed.port = port;
+    let header = hawk_client::header(&session.id, &session.key, &signed);
+    let mut request = reqwest::Client::new()
+        .get(format!("http://{}{ME}", session.shop))
+        .header("host", "shop.test")
+        .header("content-type", "application/json; charset=utf-8")
+        .header("authorization", header);
+    if let Some(proto) = proto {
+        request = request.header("x-forwarded-proto", proto);
+    }
+    request.send().await.unwrap().status().as_u16()
+}
+
+#[tokio::test]
+async fn a_host_without_a_port_means_443_behind_an_https_proxy() {
+    let (_, _, session) = logged_in(&stand_config().await).await;
+    assert_eq!(me_of_shop_test(&session, 443, Some("https")).await, 200);
+    assert_eq!(me_of_shop_test(&session, 80, Some("https")).await, 401);
+    assert_eq!(me_of_shop_test(&session, 80, Some("http")).await, 200);
+    assert_eq!(me_of_shop_test(&session, 80, None).await, 200);
+    assert_eq!(me_of_shop_test(&session, 443, None).await, 401);
+}
+
 #[tokio::test]
 async fn a_signature_covers_the_key_the_request_and_the_time() {
     let (_, _, session) = logged_in(&stand_config().await).await;

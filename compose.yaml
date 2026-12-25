@@ -1,6 +1,7 @@
 # The whole stand: `docker compose up --wait`. Vault runs in dev mode with a
 # fixed token and Postgres keeps its data in memory, so every port is bound to
-# 127.0.0.1 and the stand is reset as a whole: `docker compose down`.
+# 127.0.0.1 and the stand is reset as a whole: `docker compose --profile https
+# down`, the profile for the proxy.
 services:
   postgres:
     image: postgres:18.7-bookworm
@@ -77,8 +78,8 @@ services:
     entrypoint: ["payment-provider"]
     environment:
       PAYMENT_LISTEN_ADDR: 0.0.0.0:8081
-      # Where the customer pays: the address as the host sees it.
-      PAYMENT_PUBLIC_URL: http://127.0.0.1:8081
+      # Where the customer pays. Behind the `proxy` of the `https` profile.
+      PAYMENT_PUBLIC_URL: https://local-demo-pay.bddkit.dev
       PAYMENT_WEBHOOK_URL: http://shop:8080/webhooks/payment
       PAYMENT_RESULT_DELAY_MS: "500"
       VAULT_ADDR: http://vault:8200
@@ -118,6 +119,7 @@ services:
       SHOP_LOGIN_TTL_SECS: "60"
       SHOP_SESSION_TTL_SECS: "1800"
       SHOP_PAYMENT_URL: http://payment-provider:8081
+      SHOP_PUBLIC_URL: https://local-demo-shop.bddkit.dev
       SHOP_SECRET_TTL_SECS: "5"
       SHOP_ORDER_TTL_SECS: "900"
       SHOP_WEBHOOK_TOLERANCE_SECS: "300"
@@ -136,3 +138,35 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+
+  # HTTPS on the local names, for a browser. The API suites go past it, over
+  # plain HTTP. Its CA is made on the first start and stays in a volume.
+  proxy:
+    profiles: [https]
+    build: ./proxy
+    image: bddkit-demo-shop-proxy
+    pull_policy: build
+    init: true
+    volumes:
+      - proxy-ca:/ca
+    # Inside the compose network the names lead here without DNS.
+    networks:
+      default:
+        aliases:
+          - local-demo-shop.bddkit.dev
+          - local-demo-pay.bddkit.dev
+    ports:
+      - "127.0.0.1:443:443"
+    depends_on:
+      shop:
+        condition: service_healthy
+      payment-provider:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--cacert", "/ca/ca.crt", "--resolve", "local-demo-shop.bddkit.dev:443:127.0.0.1", "https://local-demo-shop.bddkit.dev/healthz"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  proxy-ca:

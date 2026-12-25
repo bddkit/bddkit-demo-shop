@@ -87,6 +87,9 @@ pub struct ServeConfig {
     pub session_ttl: Duration,
     /// The payment provider, without a trailing slash.
     pub payment_url: String,
+    /// Where customers reach the shop, without a trailing slash. A link to the
+    /// shop is built from this, never from `Host`.
+    pub public_url: String,
     /// How long the payment secrets stay cached.
     pub secret_ttl: Duration,
     /// How long an order waits for its payment.
@@ -129,6 +132,14 @@ impl ServeConfig {
         let payment_url = url(env, "SHOP_PAYMENT_URL", &["http"], "an http:// URL")?
             .trim_end_matches('/')
             .to_owned();
+        let public_url = url(
+            env,
+            "SHOP_PUBLIC_URL",
+            &["http", "https"],
+            "an http:// or https:// URL",
+        )?
+        .trim_end_matches('/')
+        .to_owned();
         let secret_ttl = seconds(env, "SHOP_SECRET_TTL_SECS")?;
         let order_ttl = seconds(env, "SHOP_ORDER_TTL_SECS")?;
         let webhook_tolerance = seconds(env, "SHOP_WEBHOOK_TOLERANCE_SECS")?;
@@ -146,6 +157,7 @@ impl ServeConfig {
             login_ttl,
             session_ttl,
             payment_url,
+            public_url,
             secret_ttl,
             order_ttl,
             webhook_tolerance,
@@ -200,7 +212,7 @@ fn url(
 mod tests {
     use super::*;
 
-    const GOOD: [(&str, &str); 16] = [
+    const GOOD: [(&str, &str); 17] = [
         ("SHOP_LISTEN_ADDR", "127.0.0.1:8080"),
         ("DATABASE_URL", "postgres://shop:hunter2@db/shop"),
         ("VAULT_ADDR", "http://vault:8200/"),
@@ -213,6 +225,7 @@ mod tests {
         ("SHOP_LOGIN_TTL_SECS", "60"),
         ("SHOP_SESSION_TTL_SECS", "1800"),
         ("SHOP_PAYMENT_URL", "http://provider:8081/"),
+        ("SHOP_PUBLIC_URL", "https://shop.test/"),
         ("SHOP_SECRET_TTL_SECS", "5"),
         ("SHOP_ORDER_TTL_SECS", "900"),
         ("SHOP_WEBHOOK_TOLERANCE_SECS", "300"),
@@ -240,6 +253,7 @@ mod tests {
         assert_eq!(config.login_ttl, Duration::from_secs(60));
         assert_eq!(config.session_ttl, Duration::from_secs(1800));
         assert_eq!(config.payment_url, "http://provider:8081");
+        assert_eq!(config.public_url, "https://shop.test");
         assert_eq!(config.secret_ttl, Duration::from_secs(5));
         assert_eq!(config.order_ttl, Duration::from_secs(900));
         assert_eq!(config.webhook_tolerance, Duration::from_secs(300));
@@ -279,6 +293,8 @@ mod tests {
             ("SHOP_LOGIN_TTL_SECS", "0"),
             ("SHOP_SESSION_TTL_SECS", "30m"),
             ("SHOP_PAYMENT_URL", "provider:8081"),
+            ("SHOP_PUBLIC_URL", "shop.test"),
+            ("SHOP_PUBLIC_URL", "ftp://shop.test"),
             ("SHOP_SECRET_TTL_SECS", "0"),
             ("SHOP_ORDER_TTL_SECS", "15m"),
             ("SHOP_WEBHOOK_TOLERANCE_SECS", "0"),

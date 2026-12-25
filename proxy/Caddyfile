@@ -1,0 +1,21 @@
+{
+	admin off
+	# The certificates are made by start.sh: no ACME, no listener on port 80.
+	auto_https off
+	servers {
+		# Port 443 is published for TCP only, so no HTTP/3.
+		protocols h1 h2
+	}
+}
+
+# `reverse_proxy` sets X-Forwarded-Proto itself and drops the client's value.
+# The shop reads it to know the port of a `Host` without one.
+https://local-demo-shop.bddkit.dev {
+	tls /ca/leaf.crt /ca/leaf.key
+	reverse_proxy shop:8080
+}
+
+https://local-demo-pay.bddkit.dev {
+	tls /ca/leaf.crt /ca/leaf.key
+	reverse_proxy payment-provider:8081
+}
