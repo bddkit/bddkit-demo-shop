@@ -1,4 +1,5 @@
 //! The one error shape of the API: `{"error": {"code": "…", "message": "…"}}`.
+//! `out_of_stock` also lists its `skus`.
 
 use axum::Json;
 use axum::http::StatusCode;
@@ -9,6 +10,8 @@ pub struct ApiError {
     pub status: StatusCode,
     pub code: &'static str,
     pub message: String,
+    /// The items the refusal is about; left out of the body when empty.
+    pub skus: Vec<String>,
 }
 
 impl ApiError {
@@ -17,6 +20,7 @@ impl ApiError {
             status,
             code,
             message: message.into(),
+            skus: Vec::new(),
         }
     }
 
@@ -32,7 +36,10 @@ impl ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let body = json!({"error": {"code": self.code, "message": self.message}});
+        let mut body = json!({"error": {"code": self.code, "message": self.message}});
+        if !self.skus.is_empty() {
+            body["error"]["skus"] = json!(self.skus);
+        }
         (self.status, Json(body)).into_response()
     }
 }

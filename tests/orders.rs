@@ -440,3 +440,58 @@ async fn an_expiry_ends_an_order_only_when_its_payment_is_closed() {
     assert_eq!(provider.cancelled.lock().unwrap().len(), 3);
     scratch.drop().await;
 }
+
+#[tokio::test]
+async fn an_amount_that_is_out_of_date_makes_no_payment() {
+    let (shop, provider) = shop().await;
+    let (id, session) = customer(&shop).await;
+    let sku = variant(5).await;
+    put(&session, &sku, 1).await;
+    let (_, cart) = signed(&session, "GET", "cart", "").await;
+    let body = |total: i64| {
+        let mut body: Value = serde_json::from_str(ADDRESS).unwrap();
+        body["total_cents"] = json!(total);
+        body.to_string()
+    };
+    let total = cart["total_cents"].as_i64().unwrap();
+
+    let answer = signed(&session, "POST", "orders", &body(total - 1)).await;
+    assert_eq!(code(&answer), (409, "cart_changed"), "{}", answer.1);
+    assert!(provider.created.lock().unwrap().is_empty());
+    assert_eq!((orders_of(&id).await, stock(&sku).await), (0, 5));
+
+    let answer = signed(&session, "POST", "orders", &body(total)).await;
+    assert_eq!(answer.0, 201, "{}", answer.1);
+    forget(&sku).await;
+}
+
+#[tokio::test]
+async fn an_order_keeps_its_items_when_the_product_leaves_the_seed() {
+    let (shop, _) = shop().await;
+    let (_, session) = customer(&shop).await;
+    let name = format!("T-{}", Uuid::now_v7().simple());
+    execute(&format!(
+        "INSERT INTO products (slug, category, name, description, price_cents, currency, attributes)
+         VALUES ('{name}', 'clothing', 'Gone Shirt', '', 100, 'EUR', '{{}}')"
+    ))
+    .await;
+    execute(&format!(
+        "INSERT INTO product_variants (sku, product, attributes, stock)
+         VALUES ('{name}', '{name}', '{{\"size\": \"M\"}}', 5)"
+    ))
+    .await;
+    put(&session, &name, 1).await;
+    let (status, placed) = order(&session).await;
+    assert_eq!(status, 201, "{placed}");
+    forget(&name).await;
+    execute(&format!("DELETE FROM products WHERE slug = '{name}'")).await;
+
+    let path = format!("orders/{}", placed["id"].as_str().unwrap());
+    let (status, answer) = signed(&session, "GET", &path, "").await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(
+        answer["items"],
+        json!([{"sku": name, "slug": name, "name": "Gone Shirt", "price_cents": 100,
+                "quantity": 1, "attributes": {"size": "M"}}])
+    );
+}

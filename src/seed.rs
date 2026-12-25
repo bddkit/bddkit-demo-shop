@@ -92,7 +92,7 @@ pub async fn load(db: &DatabaseConnection) -> Result<usize, Box<dyn std::error::
     category::Entity::insert_many(categories)
         .on_conflict(
             OnConflict::column(category::Column::Slug)
-                .update_column(category::Column::Name)
+                .update_columns([category::Column::Name, category::Column::Filters])
                 .to_owned(),
         )
         .exec(&transaction)
@@ -175,6 +175,26 @@ mod tests {
             for one in &product.variants {
                 assert!(skus.insert(&one.sku), "{} twice", one.sku);
                 assert_eq!(keys(&one.attributes), variant, "{}", one.sku);
+            }
+        }
+    }
+
+    #[test]
+    fn every_filter_of_a_category_is_an_attribute_of_its_products() {
+        let seed: Seed = serde_yaml_ng::from_str(PRODUCTS).unwrap();
+        for category in &seed.categories {
+            let filters = category.filters.as_array().unwrap();
+            assert!(!filters.is_empty(), "{}", category.slug);
+            for filter in filters {
+                let name = filter.as_str().unwrap();
+                assert!(!["pages", "dimensions"].contains(&name), "{name}");
+                // A filter with no value would be an empty list on the page.
+                let used = seed.products.iter().any(|p| {
+                    p.category == category.slug
+                        && (p.attributes.get(name).is_some()
+                            || p.variants.iter().any(|v| v.attributes.get(name).is_some()))
+                });
+                assert!(used, "{} has no {name}", category.slug);
             }
         }
     }

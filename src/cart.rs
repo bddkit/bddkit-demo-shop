@@ -10,8 +10,9 @@ use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
-use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr, TransactionTrait};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr, QueryResult, TransactionTrait};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::customers::invalid;
@@ -30,9 +31,29 @@ const CURRENCY: &str = "EUR";
 #[derive(PartialEq, Deserialize, Serialize)]
 pub struct Item {
     pub sku: String,
+    /// Of the product, for a link to it.
+    pub slug: String,
     pub name: String,
     pub price_cents: i64,
     pub quantity: i32,
+    /// Of the variant.
+    pub attributes: Value,
+}
+
+/// The columns of an `Item`, over `cart_items i`, its variant `v` and product `p`.
+pub const ITEM_COLUMNS: &str = "i.sku, p.slug, p.name, p.price_cents, i.quantity, v.attributes";
+
+impl Item {
+    pub fn read(row: &QueryResult) -> Result<Self, DbErr> {
+        Ok(Self {
+            sku: row.try_get("", "sku")?,
+            slug: row.try_get("", "slug")?,
+            name: row.try_get("", "name")?,
+            price_cents: row.try_get("", "price_cents")?,
+            quantity: row.try_get("", "quantity")?,
+            attributes: row.try_get("", "attributes")?,
+        })
+    }
 }
 
 #[derive(Serialize)]
@@ -241,15 +262,29 @@ async fn take(
     Ok(Ok(cart))
 }
 
+/// The items of a cart in SKU order.
+async fn items(db: &impl ConnectionTrait, cart: &str) -> Result<Vec<Item>, DbErr> {
+    let sql = format!(
+        "SELECT {ITEM_COLUMNS}
+         FROM cart_items i
+         JOIN product_variants v ON v.sku = i.sku
+         JOIN products p ON p.slug = v.product
+         WHERE i.cart_id = $1::uuid
+         ORDER BY i.sku"
+    );
+    let rows = db.query_all_raw(statement(&sql, vec![cart.into()])).await?;
+    rows.iter().map(Item::read).collect()
+}
+
 /// Moves the items of a guest's cart into the customer's; for an item in both
 /// the larger quantity stays. New items come in SKU order until the cart is
-/// full and the rest are dropped with the guest's cart. That cart is locked
-/// first, so of two merges of one token the second finds no cart.
+/// full and the rest are dropped with the guest's cart. The guest's cart is
+/// locked first, so of two merges of one token the second finds no cart.
 async fn move_items(
     db: &DatabaseConnection,
     customer: &str,
     hash: String,
-) -> Result<Result<String, Refusal>, DbErr> {
+) -> Result<Result<Merged, Refusal>, DbErr> {
     let transaction = db.begin().await?;
     let Some(guest) = lock(&transaction, &Owner::Guest(Some(hash))).await? else {
         return Ok(Err(Refusal::NoCart));
@@ -276,6 +311,9 @@ async fn move_items(
             vec![guest.clone().into(), cart.clone().into(), MAX_ITEMS.into()],
         ))
         .await?;
+    let mut dropped = items(&transaction, &guest).await?;
+    let kept = items(&transaction, &cart).await?;
+    dropped.retain(|item| !kept.iter().any(|one| one.sku == item.sku));
     transaction
         .execute_raw(statement(
             "DELETE FROM carts WHERE id = $1::uuid",
@@ -283,7 +321,10 @@ async fn move_items(
         ))
         .await?;
     transaction.commit().await?;
-    Ok(Ok(cart))
+    Ok(Ok(Merged {
+        cart: Cart::new(kept),
+        dropped,
+    }))
 }
 
 impl AppState {
@@ -292,28 +333,7 @@ impl AppState {
         let Some(id) = id else {
             return Ok(Json(Cart::new(Vec::new())));
         };
-        let rows = self
-            .query(self.db.query_all_raw(statement(
-                "SELECT i.sku, p.name, p.price_cents, i.quantity
-                 FROM cart_items i
-                 JOIN product_variants v ON v.sku = i.sku
-                 JOIN products p ON p.slug = v.product
-                 WHERE i.cart_id = $1::uuid
-                 ORDER BY i.sku",
-                vec![id.into()],
-            )))
-            .await?;
-        let items = rows
-            .iter()
-            .map(|row| {
-                Ok(Item {
-                    sku: column(row, "sku")?,
-                    name: column(row, "name")?,
-                    price_cents: column(row, "price_cents")?,
-                    quantity: column(row, "quantity")?,
-                })
-            })
-            .collect::<Result<_, ApiError>>()?;
+        let items = self.query(items(&self.db, &id)).await?;
         Ok(Json(Cart::new(items)))
     }
 }
@@ -412,15 +432,26 @@ struct Merge {
     token: String,
 }
 
+#[derive(Serialize)]
+pub struct Merged {
+    #[serde(flatten)]
+    cart: Cart,
+    /// The guest's items that did not fit.
+    dropped: Vec<Item>,
+}
+
 /// `POST /cart/merge`, signed.
-pub async fn merge(State(state): State<AppState>, caller: Caller) -> Result<Json<Cart>, ApiError> {
+pub async fn merge(
+    State(state): State<AppState>,
+    caller: Caller,
+) -> Result<Json<Merged>, ApiError> {
     let customer = caller.customer.ok_or_else(unauthorized)?;
     let Merge { token } = read(&caller.body)?;
     let hash = hashed(token.as_bytes());
-    let cart = state
+    let merged = state
         .query(move_items(&state.db, &customer.id, hash))
         .await??;
-    state.cart(Some(cart)).await
+    Ok(Json(merged))
 }
 
 #[cfg(test)]
@@ -440,9 +471,11 @@ mod tests {
         let cart = |price_cents| {
             Cart::new(vec![Item {
                 sku: String::new(),
+                slug: String::new(),
                 name: String::new(),
                 price_cents,
                 quantity: 1,
+                attributes: Value::Null,
             }])
         };
         assert_eq!(cart(9999).delivery_cents, 490);

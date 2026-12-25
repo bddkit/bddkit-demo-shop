@@ -17,10 +17,24 @@ Feature: Catalog steps
     Then the response body equals JSON:
       """
       {"items": [
-        {"slug": "books", "name": "Books"},
-        {"slug": "clothing", "name": "Clothing"},
-        {"slug": "electronics", "name": "Electronics"},
-        {"slug": "home", "name": "Home"}
+        {"slug": "books", "name": "Books", "filters": [
+          {"name": "author", "values": ["Ada Verrill", "Bram Ostwick", "Celia Marrow", "Dario Penhale", "Elin Sorvik", "Femi Adelbrook", "Greta Lindqvist", "Hugo Varela", "Ines Carrow", "Jonas Pell"]},
+          {"name": "language", "values": ["English", "French", "German", "Latvian"]}
+        ]},
+        {"slug": "clothing", "name": "Clothing", "filters": [
+          {"name": "brand", "values": ["Brindlow", "Korvane", "Mirelle", "Osterly", "Plimsen", "Quellby", "Tessaro", "Varnholt"]},
+          {"name": "material", "values": ["cotton", "fleece", "linen", "wool"]},
+          {"name": "color", "values": ["black", "blue", "green", "grey", "red"]},
+          {"name": "size", "values": ["XS", "S", "M", "L", "XL"]}
+        ]},
+        {"slug": "electronics", "name": "Electronics", "filters": [
+          {"name": "brand", "values": ["Brindlow", "Korvane", "Mirelle", "Osterly", "Plimsen", "Quellby", "Tessaro", "Varnholt"]},
+          {"name": "screen_size", "values": [11, 14, 24, 27, 32, 55]},
+          {"name": "warranty", "values": ["1 year", "2 years", "3 years"]}
+        ]},
+        {"slug": "home", "name": "Home", "filters": [
+          {"name": "material", "values": ["ceramic", "glass", "oak", "steel", "wool"]}
+        ]}
       ]}
       """
 
@@ -176,3 +190,40 @@ Feature: Catalog steps
       """
       {"error": {"code": "invalid_filter"}}
       """
+
+  Scenario: "{category:text}" can be filtered by "{filter:text}" with the value "{value:text}"
+    Checks that the list of categories offers this filter value.
+
+    Then the response body contains JSON:
+      """
+      {"items": [{"slug": "<<category>>", "filters": [{"name": "<<filter>>", "values": ["<<value>>"]}]}]}
+      """
+
+  Scenario: "{category:text}" has no filter "{filter:text}"
+    Checks that the list of categories does not offer this attribute.
+
+    Then the JSON node "items[slug='<<category>>'].filters[name='<<filter>>']" should not exist
+
+  Scenario: "{name:text}" is marked as sold out
+    Checks that the list says the product cannot be bought.
+
+    Then the response body contains JSON:
+      """
+      {"items": [{"name": "<<name>>", "in_stock": false}]}
+      """
+
+  Scenario: "{name:text}" is marked as in stock
+    Checks that the list says the product can be bought.
+
+    Then the response body contains JSON:
+      """
+      {"items": [{"name": "<<name>>", "in_stock": true}]}
+      """
+
+  Scenario: I search the category "{category:text}" for "{text:text}"
+    Searches the products of one category.
+
+    Given the query parameter "category" is "<<category>>"
+    And the query parameter "q" is "<<text>>"
+    When I request "/api/v1/products" using HTTP GET
+    Then the response code is 200

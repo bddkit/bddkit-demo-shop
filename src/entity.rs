@@ -2,14 +2,17 @@
 
 pub mod category {
     use sea_orm::entity::prelude::*;
-    use serde::{Deserialize, Serialize};
+    use serde::Deserialize;
 
-    #[derive(Clone, Debug, DeriveEntityModel, Serialize, Deserialize)]
+    #[derive(Clone, Debug, DeriveEntityModel, Deserialize)]
     #[sea_orm(table_name = "categories")]
     pub struct Model {
         #[sea_orm(primary_key, auto_increment = false)]
         pub slug: String,
         pub name: String,
+        /// The attributes a page offers as filters, in this order.
+        #[sea_orm(column_type = "JsonBinary")]
+        pub filters: Json,
     }
 
     #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
