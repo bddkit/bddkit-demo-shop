@@ -128,10 +128,8 @@ Feature: Order steps
     Then the response code is 409
     And the response body contains JSON:
       """
-      {"error": {"code": "out_of_stock"}}
+      {"error": {"code": "out_of_stock", "skus": ["<<sku>>"]}}
       """
-    And extract "error.message" from JSON as "refusal"
-    And variable "refusal" should contain "<<sku>>"
 
   Scenario: there is no such order
     Checks the refusal of an order that is not the caller's.
@@ -206,4 +204,35 @@ Feature: Order steps
     And the response body contains JSON:
       """
       {"error": {"code": "order_not_open"}}
+      """
+
+  @imports(session_id,login_sessionKey)
+  Scenario: the customer orders the cart for {total:uint} cents
+    Places an order and says which amount the customer saw. The answer is checked by the next step.
+
+    Given the request body is:
+      """
+      {
+        "address": {"recipient": "Ada Lovelace", "line1": "12 Brivibas iela", "city": "Riga", "postcode": "LV-1010", "country": "LV"},
+        "total_cents": <<total>>
+      }
+      """
+    Given I sign the next request with Hawk id "<<session_id>>" and key "<<login_sessionKey>>"
+    When I request "/api/v1/orders" using HTTP POST
+
+  Scenario: the order is refused because the cart changed
+    Checks the refusal of an order for an amount that is out of date.
+
+    Then the response code is 409
+    And the response body contains JSON:
+      """
+      {"error": {"code": "cart_changed"}}
+      """
+
+  Scenario: the order shows "{sku:text}" as "{slug:text}" in size "{size:text}" and color "{color:text}"
+    Checks that an item of the order says which product and variant it is.
+
+    Then the response body contains JSON:
+      """
+      {"items": [{"sku": "<<sku>>", "slug": "<<slug>>", "attributes": {"size": "<<size>>", "color": "<<color>>"}}]}
       """
