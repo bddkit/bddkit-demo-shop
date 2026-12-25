@@ -148,13 +148,13 @@ The profile makes `down` remove the proxy too; its CA stays. Vault runs in dev m
 
 ## API
 
-The API takes and returns JSON. An error has the form `{"error": {"code": "…", "message": "…"}}`.
+The API takes and returns JSON. An error has the form `{"error": {"code": "…", "message": "…"}}`; `out_of_stock` also lists the `skus` there is not enough of. An item of a cart or of an order has `sku`, the product `slug`, `name`, `price_cents`, `quantity` and the variant's `attributes`; an order keeps its own copy of them.
 
 | Request | What it does |
 | --- | --- |
 | `GET /healthz` | 200 when Postgres and Vault answer |
-| `GET /api/v1/categories` | the categories |
-| `GET /api/v1/products` | filters `category`, `q`, `price_min`, `price_max`, `attr.<name>` (10 at most); `sort`, `page`, `per_page` |
+| `GET /api/v1/categories` | the categories, each with its `filters`: a `name` for `attr.<name>` and its `values` |
+| `GET /api/v1/products` | filters `category`, `q`, `price_min`, `price_max`, `attr.<name>` (10 at most); `sort`, `page`, `per_page`; `q` matches a part of the name or an exact SKU; each product has `in_stock` |
 | `GET /api/v1/products/{slug}` | one product with its variants |
 | `POST /api/v1/customers` | register: `email`, `name`, `phone`, `salt`, `verifier` |
 | `POST /api/v1/customers/confirm` | confirm with `email` and `code` |
@@ -166,8 +166,8 @@ The API takes and returns JSON. An error has the form `{"error": {"code": "…",
 | `GET /api/v1/cart` | the cart with its amounts, signed or with `X-Cart-Token` |
 | `PUT /api/v1/cart/items/{sku}` | set `quantity`, 1 to 10, in a cart of up to 50 different items; a guest's first one returns `X-Cart-Token` |
 | `DELETE /api/v1/cart/items/{sku}` | remove the item |
-| `POST /api/v1/cart/merge` | move the cart of the guest's `token` into the customer's, signed; an item in both keeps the larger quantity, new items are added in SKU order until the cart holds 50 different ones and the rest are dropped |
-| `POST /api/v1/orders` | order the cart to `address` (`recipient`, `line1`, optional `line2`, `city`, `postcode`, two-letter `country`), signed; 201 with `payment_url` |
+| `POST /api/v1/cart/merge` | move the cart of the guest's `token` into the customer's, signed; an item in both keeps the larger quantity, new items are added in SKU order until the cart holds 50 different ones and the rest are returned in `dropped` |
+| `POST /api/v1/orders` | order the cart to `address` (`recipient`, `line1`, optional `line2`, `city`, `postcode`, two-letter `country`), signed; with `total_cents`, the amount the customer saw, 409 `cart_changed` if the shop's total differs; 201 with `payment_url` |
 | `GET /api/v1/orders` | the customer's orders, newest first, without addresses, signed |
 | `GET /api/v1/orders/{id}` | one order with its address, signed |
 | `POST /api/v1/orders/{id}/cancel` | cancel an order that waits for its payment, signed; the stock comes back, the cart does not |

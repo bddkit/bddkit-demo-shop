@@ -233,3 +233,20 @@ Feature: Cart steps
       """
       {"error": {"code": "cart_not_found"}}
       """
+
+  Scenario: the cart shows "{sku:text}" as "{slug:text}" in size "{size:text}" and color "{color:text}"
+    Checks that an item says which product and variant it is.
+
+    Then the response body contains JSON:
+      """
+      {"items": [{"sku": "<<sku>>", "slug": "<<slug>>", "attributes": {"size": "<<size>>", "color": "<<color>>"}}]}
+      """
+
+  Scenario: the merge dropped only "{sku:text}"
+    Checks which items did not fit.
+
+    Then the response body contains JSON:
+      """
+      {"dropped": [{"sku": "<<sku>>"}]}
+      """
+    And the JSON node "dropped" should have 1 elements

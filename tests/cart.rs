@@ -174,6 +174,9 @@ async fn a_merge_over_the_limit_keeps_what_fits() {
     let mut kept: Vec<(&str, i64)> = skus[..48].iter().map(|sku| (sku.as_str(), 1)).collect();
     kept.extend([(skus[49].as_str(), 2), (skus[50].as_str(), 1)]);
     assert_eq!(items(&cart), kept);
+    let dropped = &cart["dropped"];
+    assert_eq!(dropped.as_array().map(Vec::len), Some(1), "{cart}");
+    assert_eq!(dropped[0]["sku"], skus[48].as_str(), "{cart}");
     let (status, _, _) = guest(shop, reqwest::Method::GET, "cart", Some(&token), "").await;
     assert_eq!(status, 404);
 
@@ -183,6 +186,14 @@ async fn a_merge_over_the_limit_keeps_what_fits() {
     assert_eq!(status, 200, "{cart}");
     kept[0].1 = 5;
     assert_eq!(items(&cart), kept);
+    // The item in both carts is not dropped, though the cart is full.
+    let dropped: Vec<&Value> = cart["dropped"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| &item["sku"])
+        .collect();
+    assert_eq!(dropped, [&json!(skus[48])]);
 }
 
 #[tokio::test]

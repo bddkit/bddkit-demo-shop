@@ -115,3 +115,32 @@ Feature: Catalog
 
     When I filter the catalog by eleven attributes
     Then the filters are refused
+
+  Scenario: The categories list their filters
+    A page builds its filters from these: language for books, size, colour and material for clothing.
+
+    When I open the list of categories
+    Then "books" can be filtered by "language" with the value "Latvian"
+    And "clothing" can be filtered by "size" with the value "XS"
+    And "clothing" can be filtered by "color" with the value "red"
+    And "clothing" can be filtered by "material" with the value "wool"
+    And "books" has no filter "pages"
+    And "home" has no filter "dimensions"
+
+  Scenario: A sold-out product is marked in the list
+    The list says what cannot be bought before the product is opened.
+
+    When I search the catalog for "Projector"
+    Then "Zephyr Projector" is marked as sold out
+    And "Umber Projector" is marked as in stock
+    When I search the catalog for "Saffron Jacket"
+    Then "Saffron Jacket" is marked as in stock
+
+  Scenario: By SKU
+    An exact SKU finds its product.
+
+    When I search the catalog for "EL-003"
+    Then 1 products are found
+    And "Zephyr Projector" is among the products
+    When I search the category "home" for "EL-003"
+    Then 0 products are found

@@ -54,3 +54,25 @@ Feature: Orders
 
     When a guest orders the cart
     Then the request is refused as unauthorized
+
+  Scenario: An amount that is out of date
+    The customer is never charged another amount than the one the page showed.
+
+    Given the customer puts 1 of "BK-035" into the cart
+    And the customer puts 2 of "BK-035" into the cart
+    When the customer orders the cart for 5490 cents
+    Then the order is refused because the cart changed
+    When the customer opens the cart
+    Then the cart holds 2 of "BK-035"
+    When the customer orders the cart for 10000 cents
+    Then the order is placed
+
+  Scenario: The items say which variant they are
+    A page links each item to its product.
+
+    Given the customer puts 1 of "CL-006-XS" into the cart
+    When the customer opens the cart
+    Then the cart shows "CL-006-XS" as "amber-shirt" in size "XS" and color "blue"
+    When the customer orders the cart
+    Then the order is placed
+    And the order shows "CL-006-XS" as "amber-shirt" in size "XS" and color "blue"

@@ -1,10 +1,10 @@
 # Invented products for the demo catalog; `shop migrate --seed` loads them.
 currency: EUR
 categories:
-  - {slug: "electronics", name: "Electronics"}
-  - {slug: "books", name: "Books"}
-  - {slug: "clothing", name: "Clothing"}
-  - {slug: "home", name: "Home"}
+  - {slug: "electronics", name: "Electronics", filters: [brand, screen_size, warranty]}
+  - {slug: "books", name: "Books", filters: [author, language]}
+  - {slug: "clothing", name: "Clothing", filters: [brand, material, color, size]}
+  - {slug: "home", name: "Home", filters: [material]}
 products:
   - slug: umber-projector
     category: electronics

@@ -72,6 +72,7 @@ Feature: Cart
     When a guest fills a new cart with 50 different items
     And the customer takes over the guest's cart
     Then the cart takes over the items
+    And the merge dropped only "EL-050"
     When the customer opens the cart
     Then the cart holds 50 different items
     And the cart holds 1 of "BK-035"

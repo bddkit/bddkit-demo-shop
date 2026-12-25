@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::cart::{self, Cart, Item, Owner};
+use crate::cart::{self, Cart, ITEM_COLUMNS, Item, Owner};
 use crate::customers::{invalid, text};
 use crate::error::ApiError;
 use crate::payment::{Closing, Payment};
@@ -29,7 +29,8 @@ use crate::{AppState, column, statement};
 pub(crate) const ORDER: &str = "SELECT json_build_object(
         'id', o.id, 'status', o.status,
         'items', (SELECT coalesce(json_agg(json_build_object(
-                'sku', sku, 'name', name, 'price_cents', price_cents, 'quantity', quantity)
+                'sku', sku, 'slug', slug, 'name', name, 'price_cents', price_cents,
+                'quantity', quantity, 'attributes', attributes)
             ORDER BY sku), '[]') FROM order_items WHERE order_id = o.id),
         'items_cents', o.items_cents, 'delivery_cents', o.delivery_cents,
         'total_cents', o.total_cents, 'vat_cents', o.vat_cents, 'currency', o.currency,
@@ -71,6 +72,8 @@ impl Address {
 #[serde(deny_unknown_fields)]
 struct NewOrder {
     address: Address,
+    /// The amount the customer saw.
+    total_cents: Option<i64>,
 }
 
 /// An item of the cart and what is left of it.
@@ -82,7 +85,7 @@ struct Line {
 /// The customer's cart in SKU order, `lock` appended to the query.
 async fn lines(db: &impl ConnectionTrait, customer: &str, lock: &str) -> Result<Vec<Line>, DbErr> {
     let sql = format!(
-        "SELECT i.sku, p.name, p.price_cents, i.quantity, v.stock
+        "SELECT {ITEM_COLUMNS}, v.stock
          FROM carts c
          JOIN cart_items i ON i.cart_id = c.id
          JOIN product_variants v ON v.sku = i.sku
@@ -96,12 +99,7 @@ async fn lines(db: &impl ConnectionTrait, customer: &str, lock: &str) -> Result<
     rows.iter()
         .map(|row| {
             Ok(Line {
-                item: Item {
-                    sku: row.try_get("", "sku")?,
-                    name: row.try_get("", "name")?,
-                    price_cents: row.try_get("", "price_cents")?,
-                    quantity: row.try_get("", "quantity")?,
-                },
+                item: Item::read(row)?,
                 stock: row.try_get("", "stock")?,
             })
         })
@@ -110,26 +108,28 @@ async fn lines(db: &impl ConnectionTrait, customer: &str, lock: &str) -> Result<
 
 /// The SKUs there is not enough of.
 fn check_stock(lines: &[Line]) -> Result<(), ApiError> {
-    let short: Vec<&str> = lines
+    let short: Vec<String> = lines
         .iter()
         .filter(|line| line.stock < line.item.quantity)
-        .map(|line| line.item.sku.as_str())
+        .map(|line| line.item.sku.clone())
         .collect();
     if short.is_empty() {
         return Ok(());
     }
-    Err(ApiError::new(
+    let mut refusal = ApiError::new(
         StatusCode::CONFLICT,
         "out_of_stock",
         format!("out of stock: {}", short.join(", ")),
-    ))
+    );
+    refusal.skus = short;
+    Err(refusal)
 }
 
 fn cart_changed() -> ApiError {
     ApiError::new(
         StatusCode::CONFLICT,
         "cart_changed",
-        "the cart or a price changed while the order was placed",
+        "the cart or a price changed",
     )
 }
 
@@ -198,14 +198,17 @@ async fn write(
     for item in &new.cart.items {
         transaction
             .execute_raw(statement(
-                "INSERT INTO order_items (order_id, sku, name, price_cents, quantity)
-                 VALUES ($1::uuid, $2, $3, $4, $5)",
+                "INSERT INTO order_items
+                     (order_id, sku, slug, name, price_cents, quantity, attributes)
+                 VALUES ($1::uuid, $2, $3, $4, $5, $6, $7)",
                 vec![
                     new.id.into(),
                     item.sku.clone().into(),
+                    item.slug.clone().into(),
                     item.name.clone().into(),
                     item.price_cents.into(),
                     item.quantity.into(),
+                    item.attributes.clone().into(),
                 ],
             ))
             .await?;
@@ -234,7 +237,10 @@ pub async fn place(
     caller: Caller,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
     let customer = caller.customer.ok_or_else(unauthorized)?.id;
-    let NewOrder { address } = cart::read(&caller.body)?;
+    let NewOrder {
+        address,
+        total_cents,
+    } = cart::read(&caller.body)?;
     address.check()?;
     // Read once without a lock, to refuse early and to know the amount.
     let lines = state.query(lines(&state.db, &customer, "")).await?;
@@ -247,6 +253,9 @@ pub async fn place(
     }
     check_stock(&lines)?;
     let cart = Cart::new(lines.into_iter().map(|line| line.item).collect());
+    if total_cents.is_some_and(|seen| seen != cart.total_cents) {
+        return Err(cart_changed());
+    }
     let address = serde_json::to_string(&address).map_err(|_| ApiError::internal())?;
     let address_enc = state.vault.encrypt(&customer, &address).await?;
     let secret = state.payments.secrets(&state.vault).await?.api_secret;

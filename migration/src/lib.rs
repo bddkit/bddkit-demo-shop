@@ -7,6 +7,7 @@ mod m20261222_000003_customers;
 mod m20261224_000004_carts;
 mod m20261224_000005_orders;
 mod m20261224_000006_decline_events;
+mod m20261225_000007_page_fields;
 
 pub struct Migrator;
 
@@ -20,6 +21,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261224_000004_carts::Migration),
             Box::new(m20261224_000005_orders::Migration),
             Box::new(m20261224_000006_decline_events::Migration),
+            Box::new(m20261225_000007_page_fields::Migration),
         ]
     }
 }

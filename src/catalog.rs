@@ -8,11 +8,11 @@ use sea_orm::sea_query::Expr;
 use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder};
 use sea_orm::{QuerySelect, Value as SqlValue};
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::AppState;
-use crate::entity::{category, product, variant};
+use crate::entity::{product, variant};
 use crate::error::ApiError;
+use crate::{AppState, column};
 
 const MAX_PER_PAGE: u64 = 100;
 /// Each `attr.*` filter is one more condition of the query.
@@ -108,8 +108,10 @@ impl Filter {
         }
         if let Some(q) = &self.q {
             // `strpos`, so that `%` and `_` in `q` are plain characters.
+            // One expression with its own parentheses: the `OR` stays inside.
             select = select.filter(Expr::cust_with_values(
-                "strpos(lower(products.name), lower($1)) > 0",
+                "(strpos(lower(products.name), lower($1)) > 0 OR EXISTS (SELECT 1 \
+                 FROM product_variants s WHERE s.product = products.slug AND s.sku = $1))",
                 [q.as_str()],
             ));
         }
@@ -155,20 +157,40 @@ fn invalid(message: impl Into<String>) -> ApiError {
     ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, "invalid_filter", message)
 }
 
+/// The categories, each with its filters and their values. The values are
+/// those `attr.<name>` matches; numbers sort as numbers and sizes by size.
+const CATEGORIES: &str = "SELECT json_build_object('items', coalesce(json_agg(json_build_object(
+        'slug', c.slug, 'name', c.name,
+        'filters', (SELECT coalesce(json_agg(json_build_object(
+                'name', f.name,
+                'values', (SELECT coalesce(json_agg(a.value ORDER BY
+                        array_position(ARRAY['XS', 'S', 'M', 'L', 'XL', 'XXL'], a.value #>> '{}'),
+                        a.value), '[]')
+                    FROM (SELECT DISTINCT (p.attributes || v.attributes) -> f.name AS value
+                        FROM products p JOIN product_variants v ON v.product = p.slug
+                        WHERE p.category = c.slug) a
+                    WHERE a.value IS NOT NULL)
+            ) ORDER BY f.position), '[]')
+            FROM jsonb_array_elements_text(c.filters) WITH ORDINALITY AS f(name, position))
+    ) ORDER BY c.slug), '[]')) AS body FROM categories c";
+
 pub async fn categories(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
-    let items = state
-        .query(
-            category::Entity::find()
-                .order_by_asc(category::Column::Slug)
-                .all(&state.db),
-        )
-        .await?;
-    Ok(Json(json!({"items": items})))
+    let row = state.one(CATEGORIES, Vec::new()).await?;
+    let row = row.ok_or_else(ApiError::internal)?;
+    Ok(Json(column(&row, "body")?))
+}
+
+#[derive(Serialize)]
+struct Listed {
+    #[serde(flatten)]
+    product: product::Model,
+    /// Any of its variants can be bought.
+    in_stock: bool,
 }
 
 #[derive(Serialize)]
 pub struct Page {
-    items: Vec<product::Model>,
+    items: Vec<Listed>,
     total: u64,
     page: u32,
     per_page: u64,
@@ -196,6 +218,24 @@ pub async fn products(
                 .all(&state.db),
         )
         .await?;
+    let in_stock: Vec<String> = state
+        .query(
+            variant::Entity::find()
+                .select_only()
+                .column(variant::Column::Product)
+                .filter(variant::Column::Product.is_in(items.iter().map(|p| p.slug.as_str())))
+                .filter(variant::Column::Stock.gt(0))
+                .into_tuple()
+                .all(&state.db),
+        )
+        .await?;
+    let items = items
+        .into_iter()
+        .map(|product| Listed {
+            in_stock: in_stock.contains(&product.slug),
+            product,
+        })
+        .collect();
     Ok(Json(Page {
         items,
         total,
