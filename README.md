@@ -32,7 +32,7 @@ You need:
 
 - git, curl and Docker with Compose v2;
 - Linux or macOS on x86_64 or arm64 (the commands do not work on native Windows);
-- the ports 8080, 8081, 8025, 8200 and 5432 free on 127.0.0.1.
+- the ports 8080, 8081, 8025, 8200 and 5432 free on 127.0.0.1, and 443 for [HTTPS](#https-on-local-names).
 
 Rust is not needed for this part: the shop is compiled inside Docker, so the first start takes several minutes.
 
@@ -66,8 +66,57 @@ bddkit doctor --config acceptance/bddkit.yaml --live
 | `postgres` | 5432 | the database, on tmpfs |
 | `vault` | 8200 | Vault in dev mode: the keys of personal data and the payment secrets |
 | `mailpit` | 8025 | takes the shop's letters and shows them |
+| `proxy` | 443 | HTTPS in front of the shop and the provider, only with the `https` profile |
 | `migrate` | | runs once: migrations and the seed |
 | `vault-init` | | runs once: keys, secrets, policies and AppRoles |
+
+## HTTPS on local names
+
+A browser needs a secure address: `.dev` is HTTPS only, and so is WebCrypto. The `https` profile adds a proxy (Caddy) on 127.0.0.1:443:
+
+```sh
+docker compose --profile https up --wait
+docker compose --profile https cp proxy:/ca/ca.crt ca.crt
+curl --cacert ca.crt https://local-demo-shop.bddkit.dev/healthz
+```
+
+The shop is at `https://local-demo-shop.bddkit.dev` and the payment provider at `https://local-demo-pay.bddkit.dev`. Both names resolve to 127.0.0.1 in public DNS, and inside the compose network they lead to the proxy. Some routers and resolvers refuse a public name that points to 127.0.0.1; add this line to `/etc/hosts` then:
+
+```
+127.0.0.1 local-demo-shop.bddkit.dev local-demo-pay.bddkit.dev
+```
+
+Under rootless Docker a user cannot publish port 443 by default. `sudo sysctl net.ipv4.ip_unprivileged_port_start=443` allows it until the next boot.
+
+### Trust the CA
+
+The proxy makes its own certificate authority on the first start and keeps it in the volume `proxy-ca`, so it is trusted once. Name constraints limit it to the two names: its key cannot sign for any other site. `docker compose --profile https down -v` deletes the volume, and the next start makes a new CA that has to be trusted again.
+
+Linux (Debian and Ubuntu), for `curl` and other programs that use the system's list:
+
+```bash
+sudo cp ca.crt /usr/local/share/ca-certificates/bddkit-demo-shop.crt
+sudo update-ca-certificates
+```
+
+On Fedora, copy it to `/etc/pki/ca-trust/source/anchors/` and run `sudo update-ca-trust`.
+
+macOS (Safari and Chrome):
+
+```bash
+security add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db ca.crt
+```
+
+Chrome on Linux keeps its own list. `certutil` is in the package `libnss3-tools` (Fedora: `nss-tools`):
+
+```bash
+mkdir -p ~/.pki/nssdb
+certutil -d sql:$HOME/.pki/nssdb -A -t C,, -n bddkit-demo-shop -i ca.crt
+```
+
+Firefox keeps its own list too: Settings, Privacy & Security, Certificates, View Certificates, Authorities, Import, then trust it to identify websites.
+
+The API suites do not use the proxy: they stay on plain HTTP.
 
 ## Maintenance suite
 
@@ -89,11 +138,11 @@ docker compose unpause payment-provider
 ## Reset the stand
 
 ```sh
-docker compose down
+docker compose --profile https down
 docker compose up --wait
 ```
 
-Vault runs in dev mode and keeps its keys in memory, and Postgres keeps its data on tmpfs. Reset the two together: after a restart of Vault alone the stored data cannot be decrypted.
+The profile makes `down` remove the proxy too; its CA stays. Vault runs in dev mode and keeps its keys in memory, and Postgres keeps its data on tmpfs. Reset the two together: after a restart of Vault alone the stored data cannot be decrypted.
 
 `up` rebuilds the shop image from the current sources. When it runs the `migrate` service again, `migrate --seed` brings the catalog up to date with [`seed/products.yaml`](seed/products.yaml), which is compiled into the binary: it inserts and updates products and variants by their key and deletes those that are not in the file. The stock of an existing variant and the customers are not touched; a cart loses only the items whose variant is no longer in the file.
 
@@ -124,13 +173,15 @@ The API takes and returns JSON. An error has the form `{"error": {"code": "…",
 | `POST /api/v1/orders/{id}/cancel` | cancel an order that waits for its payment, signed; the stock comes back, the cart does not |
 | `POST /webhooks/payment` | the payment provider's events, signed with `Payment-Signature`; a paid order sends a letter |
 
+`SHOP_PUBLIC_URL` is the address at which customers reach the shop. Links to the shop are to be built from it, never from the `Host` header.
+
 A code lives 15 minutes and allows 5 attempts, a started login lives 60 seconds, a session 30 minutes, an order waits 15 minutes for its payment and then expires. These values and the addresses of the services are environment variables of the `shop` service in [`compose.yaml`](compose.yaml). [`src/config.rs`](src/config.rs) reads them.
 
 If the provider refuses to close the payment of an order past its deadline, the shop asks for the payment: a paid one makes the order paid and sends the letter, with the checks of `payment.paid`, so an order whose webhook never arrived is not left waiting.
 
 ## Payment provider
 
-[`payment-provider/`](payment-provider/) is a second program in the same image, at <http://127.0.0.1:8081>. It keeps payments in memory and answers only the API; there is no payment page. An error has the same form as in the shop's API, except that a body that is not the expected JSON is refused in plain text.
+[`payment-provider/`](payment-provider/) is a second program in the same image, at <http://127.0.0.1:8081>. It keeps payments in memory and answers only the API; there is no payment page. Its `url` for a payment is on `https://local-demo-pay.bddkit.dev`, which the proxy serves. An error has the same form as in the shop's API, except that a body that is not the expected JSON is refused in plain text.
 
 | Request | Access | What it does |
 | --- | --- | --- |
@@ -197,7 +248,7 @@ docker compose exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=dev-only-
 
 The keys, the payment secrets, the policies and the AppRoles of the shop and of the provider are set up by [`vault/init.sh`](vault/init.sh), [`vault/shop-policy.hcl`](vault/shop-policy.hcl) and [`vault/payment-policy.hcl`](vault/payment-policy.hcl). `init.sh` writes the payment secrets only when they are missing, so `up` does not undo a changed key.
 
-Hawk: a request is signed with the `session_id` as the id and the SRP session key, as 64 hex characters, as the key. The payload hash is required, the clock may differ by 60 seconds and a nonce works once. The server side is [`src/sessions.rs`](src/sessions.rs), the steps are [`acceptance/steps/sessions.feature`](acceptance/steps/sessions.feature).
+Hawk: a request is signed with the `session_id` as the id and the SRP session key, as 64 hex characters, as the key. The payload hash is required, the clock may differ by 60 seconds and a nonce works once. The signature covers the host and port of `Host`; without a port it is 443 when the proxy's `X-Forwarded-Proto` is `https`, else 80. The server side is [`src/sessions.rs`](src/sessions.rs), the steps are [`acceptance/steps/sessions.feature`](acceptance/steps/sessions.feature).
 
 SRP: SRP-6a with the 4096-bit group of RFC 5054 and SHA-256. The server side is [`src/login.rs`](src/login.rs), the steps are [`acceptance/steps/login.feature`](acceptance/steps/login.feature).
 
@@ -228,8 +279,8 @@ These are deliberate for a demo.
 - The shop and the provider share `api_secret` and `webhook_secret` through Vault.
 - `shop pii rewrap` can miss a registration or a checkout that encrypted before a key rotation and stored its row after the command had passed it. Before older key versions are forbidden, run the command again once the requests that started before the rotation have finished.
 - Unconfirmed logins, sessions and nonces live in the memory of the shop. It runs as one instance, and a restart logs everyone out.
-- Vault runs in dev mode with a fixed root token and fixed AppRole credentials, and Postgres runs on tmpfs. All ports are bound to 127.0.0.1.
-- The shop speaks plain HTTP, and so do its calls to Vault. Letters go over SMTP without TLS or authentication.
+- Vault runs in dev mode with a fixed root token and fixed AppRole credentials, and Postgres runs on tmpfs. All ports are bound to 127.0.0.1. The CA key stays in the `proxy-ca` volume.
+- The shop and its calls to Vault use plain HTTP; HTTPS ends at the proxy of the local stand. Letters go over SMTP without TLS or authentication.
 - Letters are not retried. A registration succeeds even if its letter is lost; `resend-code` sends another. A lost letter of a paid order is never sent again.
 - The SRP implementation is the crate `srp`, pinned at the pre-release `0.7.0-rc.3`. It has had no independent security audit.
 

@@ -3,5 +3,7 @@
 target
 acceptance
 vault
+proxy
 compose.yaml
 deny.toml
+ca.crt

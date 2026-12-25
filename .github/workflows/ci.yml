@@ -39,6 +39,25 @@ jobs:
 
       - name: Start the stand
         run: docker compose up --wait --wait-timeout 180
+      # A developer's `curl`: the names, the local CA and HTTPS through the proxy.
+      - name: HTTPS on the local names
+        run: |
+          docker compose --profile https up --wait --wait-timeout 180
+          docker compose --profile https cp proxy:/ca/ca.crt ca.crt
+          for name in local-demo-shop.bddkit.dev local-demo-pay.bddkit.dev; do
+            curl -fsS --cacert ca.crt --resolve "$name:443:127.0.0.1" "https://$name/healthz"
+          done
+          # The CA's own key cannot sign for another site. The reason is checked,
+          # so that a signing that failed does not pass for a refusal.
+          docker compose --profile https exec -T proxy sh -eu -c '
+            cd /tmp
+            openssl req -newkey rsa:2048 -nodes -subj /CN=other -keyout other.key -out other.csr 2>/dev/null
+            for case in DNS:example.com=permitted IP:127.0.0.1=excluded; do
+              echo "subjectAltName=${case%=*}" >other.cnf
+              openssl x509 -req -in other.csr -CA /ca/ca.crt -CAkey /ca/ca.key -CAserial other.srl -CAcreateserial -days 1 -extfile other.cnf -out other.crt
+              openssl verify -CAfile /ca/ca.crt other.crt >verify.log 2>&1 && exit 1
+              grep "${case#*=} subtree violation" verify.log
+            done'
       # After the stand: the Vault tests need it, set up by `vault-init`.
       - run: cargo test --workspace --locked
       - name: Install bddkit and its plugins
@@ -76,8 +95,8 @@ jobs:
       - name: Collect the stand's logs
         if: failure()
         run: |
-          docker compose ps -a > compose.log
-          docker compose logs --no-color >> compose.log
+          docker compose --profile https ps -a > compose.log
+          docker compose --profile https logs --no-color >> compose.log
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
