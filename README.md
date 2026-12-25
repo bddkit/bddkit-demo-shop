@@ -1,6 +1,6 @@
 # bddkit demo shop
 
-A small shop that shows what one [bddkit](https://github.com/bddkit/bddkit) scenario can cover: an HTTP API, the letter it sends, and, in separate files, its database and Vault. The shop is an ordinary Rust service (axum, SeaORM, Postgres, Vault transit) with no hooks for tests. It has a read-only product catalog, a cart for guests and customers, registration with email confirmation, SRP-6a login and Hawk-signed sessions. A customer orders the cart, and the shop creates a payment at a payment provider of its own, which takes test cards.
+A small shop that shows what one [bddkit](https://github.com/bddkit/bddkit) scenario can cover: an HTTP API, the letter it sends, and, in separate files, its database and Vault. The shop is an ordinary Rust service (axum, SeaORM, Postgres, Vault transit) with no hooks for tests. The shop has a read-only product catalog, a cart for guests and customers, registration with email confirmation, SRP-6a login and Hawk-signed sessions. A customer orders the cart, and the shop creates a payment at a payment provider of its own, which takes test cards. Its [storefront](#storefront) in Preact is a skeleton so far.
 
 The purchase, from [`acceptance/shop/purchase.feature`](acceptance/shop/purchase.feature):
 
@@ -32,7 +32,7 @@ You need:
 
 - git, curl and Docker with Compose v2;
 - Linux or macOS on x86_64 or arm64 (the commands do not work on native Windows);
-- the ports 8080, 8081, 8025, 8200 and 5432 free on 127.0.0.1, and 443 for [HTTPS](#https-on-local-names).
+- the ports 8080, 8081, 8025, 8200 and 5432 free on 127.0.0.1, 443 for [HTTPS](#https-on-local-names) and 4444 for the [browser](#storefront).
 
 Rust is not needed for this part: the shop is compiled inside Docker, so the first start takes several minutes.
 
@@ -47,7 +47,7 @@ bddkit run --config acceptance/bddkit.yaml
 
 A green run ends with `failed: 0` and exit code 0.
 
-[`acceptance/install-bddkit.sh`](acceptance/install-bddkit.sh) installs bddkit 0.8.2 into `~/.local/bin`, replacing a `bddkit` that is already there, and the plugins `api` 0.3.0, `db` 0.1.1, `vault` 0.2.1, `exec` 0.5.0 and `script` 0.2.1 for your user. In a terminal, bddkit may ask once after a run whether to send anonymous usage counts. Either answer works.
+[`acceptance/install-bddkit.sh`](acceptance/install-bddkit.sh) installs bddkit 0.8.2 into `~/.local/bin`, replacing a `bddkit` that is already there, and the plugins `api` 0.3.0, `db` 0.1.1, `vault` 0.2.1, `exec` 0.5.0, `script` 0.2.1 and `browser` 0.4.5 for your user. It also downloads [axe-core](https://github.com/dequelabs/axe-core) 4.14.1 to `acceptance/axe.min.js`, for the storefront suite, and checks its checksum. In a terminal, bddkit may ask once after a run whether to send anonymous usage counts. Either answer works.
 
 To check the configuration and probe the stand without running the scenarios:
 
@@ -61,12 +61,14 @@ bddkit doctor --config acceptance/bddkit.yaml --live
 
 | Service | Port | What it is |
 | --- | --- | --- |
-| `shop` | 8080 | the shop's API and the payment webhook |
+| `shop` | 8080 | the shop's pages and API, and the payment webhook |
 | `payment-provider` | 8081 | the payment provider of the stand, with test cards |
 | `postgres` | 5432 | the database, on tmpfs |
 | `vault` | 8200 | Vault in dev mode: the keys of personal data and the payment secrets |
 | `mailpit` | 8025 | takes the shop's letters and shows them |
-| `proxy` | 443 | HTTPS in front of the shop and the provider, only with the `https` profile |
+| `proxy` | 443 | HTTPS in front of the shop and the provider, only with the `https` or `browser` profile |
+| `browser` | 4444 | Selenium with Chromium, only with the `browser` profile |
+| `video` | | films the browser, only with the `video` profile |
 | `migrate` | | runs once: migrations and the seed |
 | `vault-init` | | runs once: keys, secrets, policies and AppRoles |
 
@@ -118,6 +120,35 @@ Firefox keeps its own list too: Settings, Privacy & Security, Certificates, View
 
 The API suites do not use the proxy: they stay on plain HTTP.
 
+## Storefront
+
+The pages are in [`web/`](web/): Preact and TypeScript, built with Vite, with a router of its own. The image builds them and the shop serves them from the folder in `SHOP_WEB_DIR`. A path outside `/api`, `/webhooks` and `/healthz` returns the page with 200, so a deep link survives a reload; an unknown address shows a page that says so. Without the setting the shop has no pages. The page runs its own scripts and styles only (`Content-Security-Policy`).
+
+[`acceptance/storefront/`](acceptance/storefront/) opens the pages in a real browser at desktop and phone width, in the light and the dark theme, and checks each with [axe-core](https://github.com/dequelabs/axe-core) for WCAG 2 A and AA. The test puts axe-core into the page; the shop never ships it. The browser runs in the stand and reaches the shop over HTTPS through the proxy:
+
+```sh
+docker compose --profile browser up --wait
+bddkit run --config acceptance/storefront/bddkit.yaml
+```
+
+The first start downloads the browser image. The `video` profile adds a recorder that writes into the volume `videos`. It films one session slot, so give the browser only one; it then writes one file for each session:
+
+```sh
+BROWSER_SESSIONS=1 docker compose --profile browser --profile video up --wait
+```
+
+A filmed run can use only one of the four browsers. The storefront suite above holds all four at once, so it waits for a slot and fails on such a stand.
+
+To work on the pages (Node 22):
+
+```sh
+cd web
+npm ci
+npm run typecheck
+npm test
+npm run build
+```
+
 ## Maintenance suite
 
 [`acceptance/maintenance/`](acceptance/maintenance/) shows the shop through a rotation of its encryption key, a change of the webhook key, a second load of the seed, a Vault that does not answer, a payment provider that does not and a payment webhook that is lost. Run it after the main suite, from the same shell:
@@ -138,11 +169,11 @@ docker compose unpause payment-provider
 ## Reset the stand
 
 ```sh
-docker compose --profile https down
+docker compose --profile https --profile browser --profile video down
 docker compose up --wait
 ```
 
-The profile makes `down` remove the proxy too; its CA stays. Vault runs in dev mode and keeps its keys in memory, and Postgres keeps its data on tmpfs. Reset the two together: after a restart of Vault alone the stored data cannot be decrypted.
+The profiles make `down` remove the proxy, the browser and the recorder too; the CA stays. Vault runs in dev mode and keeps its keys in memory, and Postgres keeps its data on tmpfs. Reset the two together: after a restart of Vault alone the stored data cannot be decrypted.
 
 `up` rebuilds the shop image from the current sources. When it runs the `migrate` service again, `migrate --seed` brings the catalog up to date with [`seed/products.yaml`](seed/products.yaml), which is compiled into the binary: it inserts and updates products and variants by their key and deletes those that are not in the file. The stock of an existing variant and the customers are not touched; a cart loses only the items whose variant is no longer in the file.
 
@@ -212,7 +243,7 @@ A scenario can play the provider. From [`acceptance/internals/webhook.feature`](
     And the letter of the paid order lists 1 of "BK-035", "54.90" EUR in all
 ```
 
-The webhook steps are in [`acceptance/steps/webhook.feature`](acceptance/steps/webhook.feature). `a payment event` writes the event into the variable `webhook_body`. `the event is signed with the webhook secret` reads `webhook_secret` from Vault, takes the current time from `<<live_now(unix)>>` and calls this template, which uses the `script` plugin:
+The webhook steps are in [`acceptance/steps/api/webhook.feature`](acceptance/steps/api/webhook.feature). `a payment event` writes the event into the variable `webhook_body`. `the event is signed with the webhook secret` reads `webhook_secret` from Vault, takes the current time from `<<live_now(unix)>>` and calls this template, which uses the `script` plugin:
 
 ```gherkin
   @imports(webhook_body,signing_secret,signed_at)
@@ -248,11 +279,11 @@ docker compose exec -e VAULT_ADDR=http://127.0.0.1:8200 -e VAULT_TOKEN=dev-only-
 
 The keys, the payment secrets, the policies and the AppRoles of the shop and of the provider are set up by [`vault/init.sh`](vault/init.sh), [`vault/shop-policy.hcl`](vault/shop-policy.hcl) and [`vault/payment-policy.hcl`](vault/payment-policy.hcl). `init.sh` writes the payment secrets only when they are missing, so `up` does not undo a changed key.
 
-Hawk: a request is signed with the `session_id` as the id and the SRP session key, as 64 hex characters, as the key. The payload hash is required, the clock may differ by 60 seconds and a nonce works once. The signature covers the host and port of `Host`; without a port it is 443 when the proxy's `X-Forwarded-Proto` is `https`, else 80. The server side is [`src/sessions.rs`](src/sessions.rs), the steps are [`acceptance/steps/sessions.feature`](acceptance/steps/sessions.feature).
+Hawk: a request is signed with the `session_id` as the id and the SRP session key, as 64 hex characters, as the key. The payload hash is required, the clock may differ by 60 seconds and a nonce works once. The signature covers the host and port of `Host`; without a port it is 443 when the proxy's `X-Forwarded-Proto` is `https`, else 80. The server side is [`src/sessions.rs`](src/sessions.rs), the steps are [`acceptance/steps/api/sessions.feature`](acceptance/steps/api/sessions.feature).
 
-SRP: SRP-6a with the 4096-bit group of RFC 5054 and SHA-256. The server side is [`src/login.rs`](src/login.rs), the steps are [`acceptance/steps/login.feature`](acceptance/steps/login.feature).
+SRP: SRP-6a with the 4096-bit group of RFC 5054 and SHA-256. The server side is [`src/login.rs`](src/login.rs), the steps are [`acceptance/steps/api/login.feature`](acceptance/steps/api/login.feature).
 
-Step templates: [`acceptance/steps/`](acceptance/steps/), one file per area. A template declares the variables it takes from the caller with `@imports` and the ones it returns with `@exports`.
+Step templates: [`acceptance/steps/`](acceptance/steps/), one file per area. `api/` holds the steps that go through the API, `browser/` the steps of a page, `common/` the ones both suites use. A template declares the variables it takes from the caller with `@imports` and the ones it returns with `@exports`.
 
 ## Rust tests
 
