@@ -7,6 +7,7 @@ mod error;
 mod health;
 mod login;
 mod orders;
+mod pages;
 mod payment;
 pub mod pii;
 pub mod seed;
@@ -57,20 +58,33 @@ type Error = Box<dyn std::error::Error>;
 
 /// Builds the router, without the expiry of orders.
 pub async fn app(config: &ServeConfig) -> Result<Router, Error> {
-    Ok(router(state(config).await?))
+    with_pages(router(state(config).await?), config)
+}
+
+/// The storefront answers what no route of the API does.
+fn with_pages(api: Router, config: &ServeConfig) -> Result<Router, Error> {
+    Ok(match &config.web_dir {
+        Some(dir) => api.fallback_service(pages::router(dir)?),
+        None => api,
+    })
+}
+
+fn no_route() -> ApiError {
+    ApiError::new(StatusCode::NOT_FOUND, "not_found", "no such route")
 }
 
 /// Serves the shop and ends the orders that are past their deadline.
 pub async fn serve(config: &ServeConfig, listener: TcpListener) -> Result<(), Error> {
     let state = state(config).await?;
     let (expiring, interval) = (state.clone(), config.expiry_interval);
+    let app = with_pages(router(state.clone()), config)?;
     tokio::spawn(async move {
         loop {
             expiring.expire().await;
             tokio::time::sleep(interval).await;
         }
     });
-    axum::serve(listener, router(state)).await?;
+    axum::serve(listener, app).await?;
     Ok(())
 }
 
@@ -138,7 +152,7 @@ fn router(state: AppState) -> Router {
         .route("/api/v1/orders/{id}/cancel", post(orders::cancel))
         // Outside the API: only the payment provider calls it.
         .route("/webhooks/payment", post(webhook::payment))
-        .fallback(async || ApiError::new(StatusCode::NOT_FOUND, "not_found", "no such route"))
+        .fallback(async || no_route())
         .method_not_allowed_fallback(async || {
             ApiError::new(
                 StatusCode::METHOD_NOT_ALLOWED,

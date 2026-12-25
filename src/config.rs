@@ -3,6 +3,7 @@
 
 use std::fmt;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use reqwest::Url;
@@ -98,6 +99,8 @@ pub struct ServeConfig {
     pub webhook_tolerance: Duration,
     /// The pause between two passes of the expiry of orders.
     pub expiry_interval: Duration,
+    /// The built storefront, with its `index.html`. Unset, the shop has no pages.
+    pub web_dir: Option<PathBuf>,
 }
 
 impl ServeConfig {
@@ -144,6 +147,9 @@ impl ServeConfig {
         let order_ttl = seconds(env, "SHOP_ORDER_TTL_SECS")?;
         let webhook_tolerance = seconds(env, "SHOP_WEBHOOK_TOLERANCE_SECS")?;
         let expiry_interval = seconds(env, "SHOP_EXPIRY_INTERVAL_SECS")?;
+        let web_dir = env("SHOP_WEB_DIR")
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from);
         Ok(Self {
             listen,
             database_url,
@@ -162,6 +168,7 @@ impl ServeConfig {
             order_ttl,
             webhook_tolerance,
             expiry_interval,
+            web_dir,
         })
     }
 }
@@ -258,6 +265,15 @@ mod tests {
         assert_eq!(config.order_ttl, Duration::from_secs(900));
         assert_eq!(config.webhook_tolerance, Duration::from_secs(300));
         assert_eq!(config.expiry_interval, Duration::from_secs(1));
+        assert_eq!(config.web_dir, None);
+    }
+
+    #[test]
+    fn the_folder_of_the_pages_is_optional() {
+        for (value, dir) in [("", None), ("/srv/web", Some(PathBuf::from("/srv/web")))] {
+            let config = read_with("SHOP_WEB_DIR", Some(value)).ok().unwrap();
+            assert_eq!(config.web_dir, dir, "{value:?}");
+        }
     }
 
     #[test]

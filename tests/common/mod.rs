@@ -3,6 +3,7 @@
 // Each test binary uses its own part of this.
 #![allow(dead_code)]
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
@@ -38,6 +39,11 @@ pub async fn spawn(app: Router) -> String {
 }
 
 pub async fn shop(postgres: &str, vault: &str) -> String {
+    shop_with_pages(postgres, vault, None).await
+}
+
+/// A shop that serves the pages of `web_dir`.
+pub async fn shop_with_pages(postgres: &str, vault: &str, web_dir: Option<PathBuf>) -> String {
     let config = ServeConfig {
         listen: "127.0.0.1:0".parse().unwrap(),
         database_url: format!("postgres://shop:shop@{postgres}/shop"),
@@ -58,6 +64,7 @@ pub async fn shop(postgres: &str, vault: &str) -> String {
         order_ttl: Duration::from_secs(900),
         webhook_tolerance: Duration::from_secs(300),
         expiry_interval: Duration::from_secs(1),
+        web_dir,
     };
     spawn(shop::app(&config).await.unwrap()).await
 }
@@ -91,6 +98,7 @@ pub async fn stand_config() -> ServeConfig {
         order_ttl: Duration::from_secs(900),
         webhook_tolerance: Duration::from_secs(300),
         expiry_interval: Duration::from_secs(1),
+        web_dir: None,
     }
 }
 
