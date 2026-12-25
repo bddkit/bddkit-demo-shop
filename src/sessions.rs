@@ -26,6 +26,8 @@ use crate::{AppState, column};
 /// How far the time of a signature may be from the shop's.
 const SKEW: Duration = Duration::from_secs(60);
 
+const FORWARDED_PROTO: HeaderName = HeaderName::from_static("x-forwarded-proto");
+
 /// The most bytes of a nonce: it is stored, and `bddkit-api` sends 24.
 const NONCE_BYTES: usize = 64;
 
@@ -132,7 +134,8 @@ fn parse(authorization: &str) -> Option<Header> {
 }
 
 /// Whether `header` signs this request: method, path, the host and port of the
-/// `Host` header, the body with its media type, and the time.
+/// `Host` header, the body with its media type, and the time. A `Host` without
+/// a port means 443 when the proxy says that the request came by HTTPS, else 80.
 fn signed(key: &str, header: &Header, parts: &Parts, body: &[u8], skew: Duration) -> bool {
     let media_type = text(parts, &CONTENT_TYPE)
         .and_then(|value| value.split(';').next())
@@ -150,9 +153,10 @@ fn signed(key: &str, header: &Header, parts: &Parts, body: &[u8], skew: Duration
         return false;
     };
     let name = host.host().to_ascii_lowercase();
-    // ponytail: the shop speaks plain HTTP; behind a TLS proxy a `Host` without
-    // a port would mean 443.
-    let port = host.port_u16().unwrap_or(80);
+    // The proxy sets the header itself. A client that reaches the shop directly
+    // and forges it only changes the port that its own signature must cover.
+    let https = text(parts, &FORWARDED_PROTO) == Some("https");
+    let port = host.port_u16().unwrap_or(if https { 443 } else { 80 });
     RequestBuilder::new(parts.method.as_str(), &name, port, path.as_str())
         .hash(&hash[..])
         .request()
