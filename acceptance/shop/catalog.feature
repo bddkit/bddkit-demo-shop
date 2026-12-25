@@ -35,10 +35,10 @@ Feature: Catalog
   Scenario: By price range
     Both ends of the range are included. Prices are in cents.
 
-    When I look for products priced from 50000 to 55000 cents
-    Then 4 products are found
-    And every product costs from 50000 to 55000 cents
-    And "Yarrow Laptop" is among the products
+    When I look for products priced from 44900 to 46900 cents
+    Then 3 products are found
+    And every product costs from 44900 to 46900 cents
+    And "Velvet Monitor" is among the products
 
   Scenario: Books by language
     Attributes depend on the category: a book has a language.
@@ -68,13 +68,13 @@ Feature: Catalog
     Ascending order by price.
 
     When I sort the catalog by "price"
-    Then the first product is "Meadow Shirt"
+    Then the first product is "Harbor Stories"
 
   Scenario: Most expensive first
     A minus sign reverses the order.
 
     When I sort the catalog by "-price"
-    Then the first product is "Dune Handbook"
+    Then the first product is "Velvet Laptop"
 
   Scenario: By name
     Alphabetical order.
@@ -101,7 +101,7 @@ Feature: Catalog
     A product page lists the sizes and colors on offer.
 
     When I open the product "amber-shirt"
-    Then I see "Amber Shirt" priced at 175990 cents
+    Then I see "Amber Shirt" priced at 3990 cents
     And it is offered in size "XS" and color "blue"
 
   Scenario: An unknown product
