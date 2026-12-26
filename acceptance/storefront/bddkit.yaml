@@ -19,6 +19,11 @@ resources:
     # Where the shop's letters end up; its REST API reads them.
     mailpit:
       base_url: http://127.0.0.1:8025
+    # The payment provider of the stand, to make a payment as the shop does.
+    payment:
+      base_url: http://127.0.0.1:8081
+      default_headers:
+        Content-Type: application/json
   # To check what the shop stored of a form.
   db:
     shop:
