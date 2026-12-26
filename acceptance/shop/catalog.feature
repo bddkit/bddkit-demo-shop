@@ -144,3 +144,9 @@ Feature: Catalog
     And "Zephyr Projector" is among the products
     When I search the category "home" for "EL-003"
     Then 0 products are found
+
+  Scenario: A list names the variants of each product
+    A page draws each product in a colour it is sold in, and shows its item number.
+
+    When I search the catalog for "Amber Shirt"
+    Then "Amber Shirt" is listed with a variant of color "blue"

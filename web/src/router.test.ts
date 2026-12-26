@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { path, start } from "./router";
+import { path, search, start } from "./router";
 
 let stop: () => void;
 beforeEach(() => {
@@ -51,4 +51,14 @@ test.each([
 ])("the browser follows %s", (_name, html, init) => {
   expect(click(html, init)).toBe(true);
   expect(path.value).toBe("/");
+});
+
+// jsdom has no scrolling and the hook needs a component, so the address alone is read here.
+test("the query of the address is followed, and Back brings the earlier one", async () => {
+  click('<a href="/category/home?attr.material=oak">x</a>');
+  expect(search.value).toBe("?attr.material=oak");
+  const popped = new Promise((resolve) => addEventListener("popstate", resolve, { once: true }));
+  history.back();
+  await popped;
+  expect(search.value).toBe("");
 });

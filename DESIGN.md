@@ -40,7 +40,7 @@ Space steps: 4, 8, 14, 22, 28px. The sheet is at most 1240px wide with 28px side
 
 ## Components and states
 
-- **Masthead:** shop name, "Log in" or the profile link, "Cart (n)", then an index row with the four departments and a search field for name or SKU. The current department is underlined with a 3px rule.
+- **Masthead:** shop name, "Log in" or the profile link, "Cart (n)" ("Cart" while it is empty), then an index row with the four departments and a search field for name or SKU. The current department is underlined with a 3px rule.
 - **Plate:** drawing, name, one line, then item number and price on one baseline. The whole plate links to the product; the link text is the product name. Hover and focus thicken the border to 2px. A sold-out plate says "Sold out" in `--bad` and stays a link.
 - **Plate grid:** shared borders, three columns, two below 820px. A lead plate may span two rows. The last row is always filled: the last plate spans what is left.
 - **Figure:** large drawing in a ruled box with an italic caption naming the item number and the colour shown.
@@ -52,6 +52,7 @@ Space steps: 4, 8, 14, 22, 28px. The sheet is at most 1240px wide with 28px side
 - **Status:** plain words ("Awaiting payment", "Paid", "Cancelled", "Expired") in a ruled box; "Paid" in `--good`.
 - **Loading:** ruled empty plates of the final size, with "Loading" as text.
 - **Focus:** 3px `--ink` outline, 2px offset, on every interactive element.
+- **A move to another page** (a link, Back, another page of a list) puts the focus on the page's heading, without an outline. A link starts at the top; Back returns to the place the reader left. Filters and sorting leave focus and scroll where they are; from a later page of a list they also go back to the first page, which is a move.
 - **Motion:** none beyond a 150ms border change on hover. A status that changes by itself is announced through `aria-live="polite"`.
 
 ## Voice
@@ -82,8 +83,9 @@ One SVG drawing per kind of product, 20 in all: projector, tablet, monitor, lapt
 
 ### Catalog and product pages (#52)
 
-- **Home:** page title and one shopkeeper sentence for the featured shelf, then the plate grid with a lead plate, then the four departments as a ruled list with what each holds. No hero banner.
-- **Category and search:** page title with the count, filters as a ruled column on the left (a disclosure above the grid on a phone), sorting above the grid, plates, pages below. Nothing found says so and offers to clear the filters.
+- **Home:** page title and one shopkeeper sentence for the featured shelf, then the plate grid with a lead plate, then the four departments as a ruled list with what each holds. No hero banner. The featured shelf is the first five garments by name. Its title is styled as the page title; the level-one heading is the shop's name, hidden from view because the masthead shows it.
+- **Category and search:** page title with the count, filters as a ruled column on the left (a disclosure above the grid on a phone), sorting above the grid, plates, pages below. Nothing found says so and offers to clear the filters. A filter is a select with "Any", the price range is two number fields, and "Show results" applies them all at once. Sorting and pages are links. Search has the price range only, since the other filters belong to a department. 18 plates a page fill two and three columns.
+- **Item number:** the SKU of the variant that the drawing shows: the one searched by SKU, else the best match of the filters that is in stock, else a sold-out match, which the plate marks "Sold out"; without filters, the first in stock by size.
 - **Product:** figure on the left three fifths; name, description, price, choices, "Add to cart", specification table with the SKU on the right. On a phone the figure comes first. Unknown product and unavailable catalog are messages with a link home.
 
 ### Account pages (#53)

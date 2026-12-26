@@ -1,6 +1,6 @@
 # bddkit demo shop
 
-A small shop that shows what one [bddkit](https://github.com/bddkit/bddkit) scenario can cover: an HTTP API, the letter it sends, and, in separate files, its database and Vault. The shop is an ordinary Rust service (axum, SeaORM, Postgres, Vault transit) with no hooks for tests. The shop has a read-only product catalog, a cart for guests and customers, registration with email confirmation, SRP-6a login and Hawk-signed sessions. A customer orders the cart, and the shop creates a payment at a payment provider of its own, which takes test cards. Its [storefront](#storefront) in Preact is a skeleton so far.
+A small shop that shows what one [bddkit](https://github.com/bddkit/bddkit) scenario can cover: an HTTP API, the letter it sends, and, in separate files, its database and Vault. The shop is an ordinary Rust service (axum, SeaORM, Postgres, Vault transit) with no hooks for tests. The shop has a read-only product catalog, a cart for guests and customers, registration with email confirmation, SRP-6a login and Hawk-signed sessions. A customer orders the cart, and the shop creates a payment at a payment provider of its own, which takes test cards. Its [storefront](#storefront) in Preact has the home, category, search and product pages so far.
 
 The purchase, from [`acceptance/shop/purchase.feature`](acceptance/shop/purchase.feature):
 
@@ -124,7 +124,9 @@ The API suites do not use the proxy: they stay on plain HTTP.
 
 The pages are in [`web/`](web/): Preact and TypeScript, built with Vite, with a router of its own. The image builds them and the shop serves them from the folder in `SHOP_WEB_DIR`. A path outside `/api`, `/webhooks` and `/healthz` returns the page with 200, so a deep link survives a reload; an unknown address shows a page that says so. Without the setting the shop has no pages. The page runs its own scripts and styles only (`Content-Security-Policy`).
 
-[`web/src/shop/`](web/src/shop/) is how the pages talk to the shop; no page uses it yet. The SRP client keeps the password in the page, refuses a shop that does not prove it knows the key, and stores the session key in IndexedDB as a `CryptoKey` that cannot be exported. A session is shared by all tabs. Requests are signed with Hawk, their time taken from the `Date` header of the shop's answers. The vectors of its tests are held to the shop's own code by tests in [`src/login.rs`](src/login.rs) and [`src/sessions.rs`](src/sessions.rs). With the stand up, this runs 1,000 logins and as many wrong passwords:
+A guest browses with them: the home page, a page for each department, search by name or SKU, and a page for each product. The filters, the sorting and the page of a list are in its address. Product pictures are the shop's own line drawings, and the two fonts are served from [`web/src/fonts/`](web/src/fonts/); their licences are in [`web/public/`](web/public/) and ship with the pages. The pages of the account, the cart and the orders are still to come.
+
+[`web/src/shop/`](web/src/shop/) is how the pages talk to the shop. The SRP client keeps the password in the page, refuses a shop that does not prove it knows the key, and stores the session key in IndexedDB as a `CryptoKey` that cannot be exported. A session is shared by all tabs. Requests are signed with Hawk, their time taken from the `Date` header of the shop's answers. The vectors of its tests are held to the shop's own code by tests in [`src/login.rs`](src/login.rs) and [`src/sessions.rs`](src/sessions.rs). With the stand up, this runs 1,000 logins and as many wrong passwords:
 
 ```sh
 cd web
@@ -193,7 +195,7 @@ The API takes and returns JSON. An error has the form `{"error": {"code": "…",
 | --- | --- |
 | `GET /healthz` | 200 when Postgres and Vault answer |
 | `GET /api/v1/categories` | the categories, each with its `filters`: a `name` for `attr.<name>` and its `values` |
-| `GET /api/v1/products` | filters `category`, `q`, `price_min`, `price_max`, `attr.<name>` (10 at most); `sort`, `page`, `per_page`; `q` matches a part of the name or an exact SKU; each product has `in_stock` |
+| `GET /api/v1/products` | filters `category`, `q`, `price_min`, `price_max`, `attr.<name>` (10 at most); `sort`, `page`, `per_page`; `q` matches a part of the name or an exact SKU; each product has `in_stock` and its `variants` |
 | `GET /api/v1/products/{slug}` | one product with its variants |
 | `POST /api/v1/customers` | register: `email`, `name`, `phone`, `salt`, `verifier` |
 | `POST /api/v1/customers/confirm` | confirm with `email` and `code` |

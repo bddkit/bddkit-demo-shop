@@ -181,6 +181,9 @@ export function createShop(origin: string = location.origin) {
 
     loggedIn: async () => (await current()) !== undefined,
 
+    /** Whether there is a cart to ask for: a customer's, or a guest's token. */
+    hasCart: async () => (await current()) !== undefined || (await get<string>("guest")) !== undefined,
+
     /** Called after a login or a logout, in this tab or another. */
     onSessionChange(listener: () => void) {
       listeners.add(listener);
