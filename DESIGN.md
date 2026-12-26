@@ -109,9 +109,10 @@ A login takes the guest's cart over. Items that did not fit are named in a messa
 Another company's site: Tollgate Pay. It shares no code, font, colour or component with the shop.
 
 - One narrow column (24rem) centred on a neutral ground, system font, rounded 8px fields, its name set in capitals with a barrier bar drawn under it.
-- Ground `#f2f2f0` / `#161616`, text `#1c1c1c` / `#ededeb`, secondary `#5a5a57` / `#b4b4af`, error `#9a2c00` / `#ffa47a`, button `#f2b705` with `#1c1c1c` text in both themes.
-- Order of the page: name, amount and reference, card field, "Pay" button, the two test cards (`4242 4242 4242 4242` pays, `4000 0000 0000 0002` is declined).
-- States: waiting ("Checking the card" with the button disabled), declined (message above the field, field kept), paid (back to the shop), cancelled, already paid, unknown payment (no link; says to return to the shop).
+- Ground `#f2f2f0` / `#161616`, text `#1c1c1c` / `#ededeb`, secondary `#5a5a57` / `#b4b4af`, error `#9a2c00` / `#ffa47a`, button `#f2b705` with `#1c1c1c` text in both themes, card field ground `#fff` / `#242424`, its placeholder `0000 0000 0000 0000` in the secondary colour.
+- The barrier bar is 96 by 6px: `repeating-linear-gradient(115deg, #f2b705 0 12px, <text> 12px 24px)`.
+- Order of the page: name, "Order reference", the amount large, card field, "Pay <amount>" button, a rule, the two test cards (`4242 4242 4242 4242` pays, `4000 0000 0000 0002` is declined), "Back to the shop".
+- States: waiting ("Checking the card" with the button disabled), declined (message above the field, field kept), paid (back to the shop), cancelled, already paid, unknown payment (no link; says to return to the shop). A state without the card field has a heading under the amount ("Already paid", "Payment cancelled"; "Payment not found" stands alone). A known payment without a return address says to return to the shop.
 
 ### Orders (#56)
 

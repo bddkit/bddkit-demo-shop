@@ -1,6 +1,7 @@
 //! A payment provider for the stand: it takes test cards, answers later and
 //! reports the result by a signed webhook. Payments live in memory.
 
+mod page;
 mod vault;
 mod webhook;
 
@@ -47,6 +48,14 @@ enum Status {
     Cancelled,
 }
 
+/// What became of the last card.
+#[derive(Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum CardResult {
+    Declined,
+    Paid,
+}
+
 #[derive(Clone, Serialize)]
 struct Payment {
     id: String,
@@ -55,6 +64,11 @@ struct Payment {
     currency: String,
     status: Status,
     url: String,
+    /// Where the page sends the customer back to. Not part of the API's answer.
+    #[serde(skip)]
+    return_url: Option<String>,
+    #[serde(skip)]
+    last_result: Option<CardResult>,
 }
 
 struct Provider {
@@ -97,7 +111,10 @@ pub fn app(config: Config) -> Result<Router, reqwest::Error> {
         .route("/v1/payments", post(create))
         .route("/v1/payments/{id}", get(show))
         .route("/v1/payments/{id}/cancel", post(cancel))
-        .route("/pay/{id}", post(pay))
+        .route("/pay/{id}", get(page::show).post(pay))
+        .route("/pay/{id}/status", get(page::status))
+        .route("/assets/pay.js", get(page::script))
+        .route("/assets/pay.css", get(page::style))
         .with_state(Arc::new(provider)))
 }
 
@@ -151,6 +168,13 @@ struct NewPayment {
     reference: String,
     amount_cents: u64,
     currency: String,
+    return_url: Option<String>,
+}
+
+/// `address` as an absolute `http` or `https` URL.
+fn web_address(address: &str) -> Option<String> {
+    let url = reqwest::Url::parse(address).ok()?;
+    matches!(url.scheme(), "http" | "https").then(|| url.into())
 }
 
 async fn create(
@@ -165,6 +189,19 @@ async fn create(
             "reference, amount_cents and currency must not be empty",
         ));
     }
+    let return_url = new
+        .return_url
+        .as_deref()
+        .map(|address| {
+            web_address(address).ok_or_else(|| {
+                refusal(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "invalid_payment",
+                    "return_url must be an absolute http or https address",
+                )
+            })
+        })
+        .transpose()?;
     let mut payments = app.payments();
     // ponytail: a scan; index by reference if the stand ever holds many payments.
     let known = payments
@@ -181,6 +218,8 @@ async fn create(
         amount_cents: new.amount_cents,
         currency: new.currency,
         status: Status::Open,
+        return_url,
+        last_result: None,
     };
     payments.insert(id, payment.clone());
     Ok((StatusCode::CREATED, Json(payment)))
@@ -238,6 +277,7 @@ async fn pay(
             }
         };
         payment.status = Status::Processing;
+        payment.last_result = None;
         pays
     };
     let answer = json!({"id": id, "status": Status::Processing});
@@ -252,12 +292,13 @@ async fn process(app: App, id: String, pays: bool) {
         let Some(payment) = payments.get_mut(&id) else {
             return;
         };
-        let (status, kind) = if pays {
-            (Status::Paid, "payment.paid")
+        let (status, result, kind) = if pays {
+            (Status::Paid, CardResult::Paid, "payment.paid")
         } else {
-            (Status::Open, "payment.declined")
+            (Status::Open, CardResult::Declined, "payment.declined")
         };
         payment.status = status;
+        payment.last_result = Some(result);
         Event {
             id: Uuid::now_v7().to_string(),
             kind,

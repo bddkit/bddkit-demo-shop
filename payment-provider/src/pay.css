@@ -1,0 +1,27 @@
+/* Tollgate Pay. Nothing here comes from the shop. */
+:root { color-scheme: light dark; --ground: #f2f2f0; --text: #1c1c1c; --mute: #5a5a57; --bad: #9a2c00; --field: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root { --ground: #161616; --text: #ededeb; --mute: #b4b4af; --bad: #ffa47a; --field: #242424; }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--ground); color: var(--text); font: 1rem/1.5 system-ui, sans-serif; }
+main { max-width: 24rem; margin: 0 auto; padding: 48px 20px; overflow-wrap: anywhere; }
+h1 { font-size: 1rem; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+.bar { width: 96px; height: 6px; margin: 8px 0 32px; background: repeating-linear-gradient(115deg, #f2b705 0 12px, var(--text) 12px 24px); }
+h2 { font-size: 1.25rem; margin: 28px 0 6px; }
+.mute { color: var(--mute); font-size: .875rem; }
+.amount { font-size: 2.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+form { margin-top: 28px; }
+#message { color: var(--bad); }
+#message:not(:empty) { margin-bottom: 14px; }
+label { display: block; font-weight: 600; margin-bottom: 6px; }
+input, button { width: 100%; height: 48px; border-radius: 8px; font: inherit; }
+input { border: 1px solid var(--mute); background: var(--field); color: inherit; padding: 0 14px; }
+input::placeholder { color: var(--mute); opacity: 1; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+button { margin-top: 12px; border: 0; background: #f2b705; color: #1c1c1c; font-weight: 700; cursor: pointer; }
+button:disabled { opacity: .7; cursor: default; }
+:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+ul { list-style: none; margin-top: 28px; border-top: 1px solid var(--mute); padding-top: 14px; }
+.back { margin-top: 28px; }
+a { color: inherit; }

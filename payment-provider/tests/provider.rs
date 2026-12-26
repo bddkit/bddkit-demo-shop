@@ -250,3 +250,166 @@ async fn a_refused_token_is_replaced_and_the_secrets_are_read_anew() {
     assert_eq!(status, 401);
     assert_eq!(logins.load(Ordering::SeqCst), 2);
 }
+
+/// A browser's request: no secret, no content type.
+async fn fetch(url: String) -> (u16, HeaderMap, String) {
+    let response = reqwest::get(url).await.unwrap();
+    let status = response.status().as_u16();
+    let headers = response.headers().clone();
+    (status, headers, response.text().await.unwrap())
+}
+
+/// A provider that no webhook reaches.
+async fn alone() -> String {
+    let silent = Arc::default();
+    let nowhere = "http://127.0.0.1:1".to_owned();
+    provider(vault(silent).await, nowhere, Duration::from_millis(200)).await
+}
+
+async fn create_with(provider: &str, reference: &str, return_url: &str) -> (u16, Value) {
+    let body = json!({
+        "reference": reference, "amount_cents": 5490, "currency": "EUR",
+        "return_url": return_url,
+    });
+    let url = format!("{provider}/v1/payments");
+    call(reqwest::Method::POST, url, "api", &body).await
+}
+
+#[tokio::test]
+async fn a_return_address_is_an_absolute_web_address() {
+    let provider = alone().await;
+    for bad in [
+        "",
+        "/orders/1",
+        "orders/1",
+        "//evil.test/",
+        "javascript:alert(1)",
+        "data:text/html,x",
+        "ftp://shop.test/",
+    ] {
+        let (status, answer) = create_with(&provider, "order-1", bad).await;
+        assert_eq!(status, 422, "{bad}");
+        assert_eq!(answer["error"]["code"], "invalid_payment", "{bad}");
+    }
+    for (n, good) in ["http://shop.test/orders/1", "https://shop.test/orders/1"]
+        .into_iter()
+        .enumerate()
+    {
+        let (status, payment) = create_with(&provider, &format!("good-{n}"), good).await;
+        assert_eq!(status, 201, "{good}");
+        // The answer of the API has the fields it had before.
+        let mut fields: Vec<_> = payment.as_object().unwrap().keys().collect();
+        fields.sort();
+        assert_eq!(
+            fields,
+            [
+                "amount_cents",
+                "currency",
+                "id",
+                "reference",
+                "status",
+                "url"
+            ]
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_status_address_says_the_status_and_the_last_result_only() {
+    let provider = alone().await;
+    let payment = create(&provider, "order-1").await;
+    let url = format!("{provider}/pay/{}/status", payment["id"].as_str().unwrap());
+    let status = async || {
+        let (code, headers, body) = fetch(url.clone()).await;
+        assert_eq!(code, 200);
+        assert_eq!(headers["cache-control"], "no-store");
+        serde_json::from_str::<Value>(&body).unwrap()
+    };
+    let answer = |status: &str, last: Option<&str>| json!({"status": status, "last_result": last});
+    let settled = async || tokio::time::sleep(Duration::from_millis(400)).await;
+
+    assert_eq!(status().await, answer("open", None));
+    assert_eq!(pay(&provider, &payment, "4000000000000002").await.0, 202);
+    assert_eq!(status().await, answer("processing", None));
+    // A page opened now waits, and one opened after says what happened.
+    let page = async || fetch(url.trim_end_matches("/status").to_owned()).await.2;
+    assert!(page().await.contains("data-status=\"processing\""));
+    settled().await;
+    assert_eq!(status().await, answer("open", Some("declined")));
+    assert!(page().await.contains("The card was declined"));
+    assert_eq!(pay(&provider, &payment, "4242424242424242").await.0, 202);
+    // The result of the card before says nothing about this one.
+    assert_eq!(status().await, answer("processing", None));
+    settled().await;
+    assert_eq!(status().await, answer("paid", Some("paid")));
+
+    let (code, _, _) = fetch(format!("{provider}/pay/none/status")).await;
+    assert_eq!(code, 404);
+}
+
+#[tokio::test]
+async fn the_page_runs_only_its_own_files() {
+    let provider = alone().await;
+    let payment = create(&provider, "order-1").await;
+    let id = payment["id"].as_str().unwrap();
+    for url in [
+        format!("{provider}/pay/{id}"),
+        format!("{provider}/pay/none"),
+    ] {
+        let (_, headers, body) = fetch(url).await;
+        assert_eq!(
+            headers["content-security-policy"],
+            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; \
+             img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        );
+        assert_eq!(headers["content-type"], "text/html; charset=utf-8");
+        assert_eq!(headers["cache-control"], "no-store");
+        assert_eq!(headers["referrer-policy"], "no-referrer");
+        assert_eq!(headers["x-content-type-options"], "nosniff");
+        // Nothing inline: the policy would refuse it.
+        assert!(!body.contains("style="), "{body}");
+        assert!(!body.contains("<style"), "{body}");
+    }
+    for (file, kind) in [
+        ("pay.js", "text/javascript; charset=utf-8"),
+        ("pay.css", "text/css; charset=utf-8"),
+    ] {
+        let (code, headers, _) = fetch(format!("{provider}/assets/{file}")).await;
+        assert_eq!(code, 200, "{file}");
+        assert_eq!(headers["content-type"], kind);
+    }
+}
+
+#[tokio::test]
+async fn the_page_takes_its_return_address_from_the_merchant_only() {
+    let provider = alone().await;
+    let hostile = "<script>&\"'";
+    let (status, payment) = create_with(&provider, hostile, "https://shop.test/o?a=1&b=\"2").await;
+    assert_eq!(status, 201, "{payment}");
+    let id = payment["id"].as_str().unwrap();
+    let url = format!("{provider}/pay/{id}?return_url=https://evil.test/");
+    let (code, _, body) = fetch(url).await;
+    assert_eq!(code, 200);
+    assert!(!body.contains("evil.test"), "{body}");
+    assert!(
+        body.contains("href=\"https://shop.test/o?a=1&amp;b=%222\""),
+        "{body}"
+    );
+    assert!(body.contains("&lt;script&gt;&amp;&quot;&#39;"), "{body}");
+    assert!(!body.contains(hostile), "{body}");
+    assert!(body.contains("54.90 EUR"), "{body}");
+
+    // Without a return address there is nothing to follow.
+    let plain = create(&provider, "order-2").await;
+    let url = format!("{provider}/pay/{}", plain["id"].as_str().unwrap());
+    let (_, _, body) = fetch(format!("{url}?return_url=https://evil.test/")).await;
+    assert!(!body.contains("evil.test"), "{body}");
+    assert!(!body.contains("href=\"http"), "{body}");
+    assert!(body.contains("Return to the shop"), "{body}");
+
+    // An unknown payment has no link.
+    let (code, _, body) = fetch(format!("{provider}/pay/none")).await;
+    assert_eq!(code, 404);
+    assert!(!body.contains("<a "), "{body}");
+    assert!(body.contains("Return to the shop"), "{body}");
+}
