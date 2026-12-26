@@ -1,0 +1,202 @@
+import "fake-indexeddb/auto";
+import { render } from "preact";
+import { act } from "preact/test-utils";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { App } from "../app";
+import { loggedIn } from "../account";
+import { change, forget } from "../cart";
+import { path, search } from "../router";
+import { get, remove, set } from "../shop/store";
+
+type Line = { sku: string; slug: string; name: string; price_cents: number; quantity: number; attributes: object };
+const line = (sku: string): Line => ({ sku, slug: "amber-jacket", name: `Item ${sku}`, price_cents: 100, quantity: 2, attributes: {} });
+const held = (items: Line[]) => {
+  const items_cents = items.reduce((sum, item) => sum + item.price_cents * item.quantity, 0);
+  return { items, items_cents, delivery_cents: 490, total_cents: items_cents + 490, vat_cents: 100 };
+};
+
+/** The customer's lines, what `POST orders` answers, and what was sent. */
+let lines: Line[];
+let order: () => Response;
+let sent: { method: string; path: string; signal?: AbortSignal | null }[];
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
+const refusal = (status: number, code: string, skus?: string[]) => () => json({ error: { code, message: code, skus } }, status);
+
+vi.stubGlobal("fetch", async (url: URL, init: RequestInit) => {
+  const at = String(url).split("/api/v1/")[1]!;
+  sent.push({ method: init.method!, path: at, signal: init.signal });
+  if (at === "orders") return order();
+  if (at === "cart/merge") return json({ ...held(lines), dropped: [] });
+  if (init.method === "DELETE") lines = lines.filter((one) => !at.endsWith(one.sku));
+  if (init.method === "PUT") lines = lines.map((one) => (at.endsWith(one.sku) ? { ...one, quantity: JSON.parse(init.body as string).quantity } : one));
+  return json(held(lines));
+});
+
+const session = async (owner: string, expiresAt = Date.now() + 60_000) => {
+  const key = await crypto.subtle.generateKey({ name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  await set("session", { id: "s1", key, expiresAt, owner });
+};
+
+let root: HTMLElement;
+const main = () => root.querySelector("main")!;
+const has = (text: string) => vi.waitFor(() => expect(main().textContent).toContain(text));
+const button = (text: string) => [...main().querySelectorAll("button")].find((one) => one.textContent === text)!;
+const field = (id: string) => main().querySelector<HTMLInputElement>(`#${id}`)!;
+
+async function open(at: string) {
+  history.replaceState(null, "", at);
+  root = document.createElement("div");
+  document.body.append(root);
+  await act(() => {
+    path.value = at;
+    search.value = "";
+    render(<App />, root);
+  });
+}
+
+async function placeOrder() {
+  await act(() => {
+    main().querySelectorAll("input").forEach((input) => (input.value ||= "LV"));
+    main().querySelector("form")!.requestSubmit();
+  });
+}
+
+beforeEach(async () => {
+  lines = [line("A"), line("B")];
+  sent = [];
+  order = refusal(503, "payment_unavailable");
+  await session("salt-a");
+});
+
+afterEach(async () => {
+  render(null, root);
+  root.remove();
+  await remove("session");
+  loggedIn.value = undefined;
+  // The pages' state outlives a test, as it does a move between pages.
+  forget();
+});
+
+test("a stock refusal for a line this page did not hold yet shows it", async () => {
+  await open("/checkout");
+  await has("Place order and pay");
+  order = () => {
+    lines.push(line("C"));
+    return refusal(409, "out_of_stock", ["C"])();
+  };
+  await placeOrder();
+  await has("Not enough in stock");
+  await has("There is not enough in stock");
+  await has("Item C");
+});
+
+test.each([
+  [502, "unavailable"],
+  [500, "internal"],
+])("an order answered with %i %s may have been placed, and the page says so", async (status, code) => {
+  await open("/checkout");
+  await has("Place order and pay");
+  order = refusal(status, code);
+  await placeOrder();
+  await has("We could not tell whether your order was placed");
+});
+
+test("every refusal takes the focus, and a stock mark goes with the next answer", async () => {
+  await open("/checkout");
+  await has("Place order and pay");
+  const alert = () => main().querySelector<HTMLElement>('[role="alert"]')!;
+  order = refusal(409, "out_of_stock", ["A"]);
+  await placeOrder();
+  await vi.waitFor(() => expect(document.activeElement).toBe(alert()));
+  button("Place order and pay").focus();
+  await placeOrder();
+  await vi.waitFor(() => expect(document.activeElement).toBe(alert()));
+  order = refusal(503, "payment_unavailable");
+  await placeOrder();
+  await has("The payment provider does not answer");
+  expect(main().textContent).not.toContain("not enough in stock");
+});
+
+test("the lines stay after the short one is lowered", async () => {
+  await open("/checkout");
+  await has("Place order and pay");
+  order = refusal(409, "out_of_stock", ["A"]);
+  await placeOrder();
+  await has("Not enough in stock");
+  const select = main().querySelector<HTMLSelectElement>("#quantity-A")!;
+  select.focus();
+  await act(() => {
+    select.value = "1";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await vi.waitFor(() => expect(main().textContent).not.toContain("Not enough in stock"));
+  expect(document.activeElement).toBe(main().querySelector("#quantity-A"));
+});
+
+test("after a removal on a freshly loaded cart the heading has the focus", async () => {
+  await open("/cart");
+  await has("Item A");
+  main().querySelector("h1")!.removeAttribute("tabindex");
+  (document.activeElement as HTMLElement).blur();
+  await act(() => button("Remove Item A").click());
+  await vi.waitFor(() => expect(document.activeElement).toBe(main().querySelector("h1")));
+});
+
+test.each([
+  ["the same customer", "salt-a", "Alice Home"],
+  ["another customer", "salt-b", ""],
+])("after a session that ended, %s finds the address %o", async (_who, owner, kept) => {
+  await open("/checkout");
+  await has("Delivery address");
+  field("recipient").value = "Alice Home";
+  await act(() => void field("recipient").dispatchEvent(new Event("input", { bubbles: true })));
+  const tabs = new BroadcastChannel("shop-session");
+  await remove("session");
+  tabs.postMessage("ended");
+  await has("Log in");
+  await vi.waitFor(() => expect(main().querySelector("#recipient")).toBeNull());
+  await session(owner);
+  tabs.postMessage("in");
+  await has("Delivery address");
+  expect(field("recipient").value).toBe(kept);
+  tabs.close();
+});
+
+test("a session that ran out does not turn a change into a guest's", async () => {
+  await session("salt-a", 0);
+  loggedIn.value = true;
+  root = document.createElement("div");
+  expect(await change("A", 1)).toMatchObject({ code: "unauthorized" });
+  expect(sent.filter((one) => one.method !== "GET")).toEqual([]);
+  expect(await get("session")).toBeUndefined();
+});
+
+test("a request has a limit of time, so that one that hangs does not hold the cart", async () => {
+  await open("/cart");
+  await has("Item A");
+  expect(sent[0]!.signal).toBeInstanceOf(AbortSignal);
+});
+
+test("a merge that failed at the login is tried again with the next read", async () => {
+  await set("guest", "t1");
+  await open("/cart");
+  await has("Item A");
+  expect(sent[0]).toMatchObject({ method: "POST", path: "cart/merge" });
+  await remove("guest");
+});
+
+test("a change that the shop refuses is said, and the line shows what the cart holds", async () => {
+  await open("/cart");
+  await has("Item A");
+  const select = main().querySelector<HTMLSelectElement>("#quantity-A")!;
+  lines = [{ ...line("A"), quantity: 2 }];
+  const real = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: URL, init: RequestInit) => (init.method === "PUT" ? json({ error: { code: "internal", message: "" } }, 500) : real(url, init)));
+  await act(() => {
+    select.value = "5";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await has("We could not change your cart");
+  expect(select.value).toBe("2");
+  vi.stubGlobal("fetch", real);
+});

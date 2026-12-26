@@ -350,3 +350,26 @@ test("a logout is told also when nothing was stored", async () => {
   expect(await tab.logout()).toMatchObject({ ok: true });
   expect(changes).toEqual(["out"]);
 });
+
+test("a login takes the guest's cart over before it is told", async () => {
+  stored.set("guest", "t1");
+  answer = (request) => (request.path === "/api/v1/cart/merge" ? { body: { items: [], dropped: [{ name: "Birch Projector" }] } } : shop(request));
+  const tab = createShop(ORIGIN);
+  const heard = vi.fn(() => sent.map((request) => request.path));
+  tab.onSessionChange(heard);
+  randomWill(v.a);
+  expect(await tab.login(v.email, v.password)).toMatchObject({ ok: true, data: { dropped: [{ name: "Birch Projector" }] } });
+  const merge = sent.at(-1)!;
+  expect([merge.method, merge.path, merge.body]).toEqual(["POST", "/api/v1/cart/merge", '{"token":"t1"}']);
+  expect(merge.headers.get("authorization")).toContain('id="s1"');
+  expect(heard.mock.results[0]!.value).toContain("/api/v1/cart/merge");
+  expect(stored.has("guest")).toBe(false);
+});
+
+test("a merge that fails keeps the guest's cart and does not fail the login", async () => {
+  stored.set("guest", "t1");
+  answer = (request) => (request.path === "/api/v1/cart/merge" ? refusal(503, "unavailable") : shop(request));
+  randomWill(v.a);
+  expect(await createShop(ORIGIN).login(v.email, v.password)).toMatchObject({ ok: true, data: { dropped: [] } });
+  expect(stored.get("guest")).toBe("t1");
+});

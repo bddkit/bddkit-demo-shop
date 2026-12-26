@@ -44,8 +44,20 @@ export type Result<T = unknown> = { ok: true; status: number; data: T } | Failur
 export type SessionChange = "in" | "out" | "ended";
 export type Method = "GET" | "POST" | "PUT" | "DELETE";
 export type Form = { email: string; name: string; phone: string; password: string };
+/** What the shop answers to a merge: of the guest's items, those that did not fit. */
+export type Merged = { dropped: { name: string }[] };
 
-type Session = { id: string; key: CryptoKey; /** By the browser's clock. */ expiresAt: number };
+type Session = {
+  id: string;
+  key: CryptoKey;
+  /** By the browser's clock. */
+  expiresAt: number;
+  /** Tells one account from another and names nobody: its SRP salt. */
+  owner?: string;
+};
+
+/** No request waits longer, so that one that hangs does not hold the cart's lock. */
+const TIMEOUT_MS = 30_000;
 
 /** A signature this far from the shop's time is worth signing again: the shop refuses at 60 seconds. */
 const SKEW_MS = 30_000;
@@ -123,7 +135,7 @@ export function createShop(origin: string = location.origin) {
       let response: Response;
       try {
         // Not from a cache, whose `Date` would be old.
-        response = await fetch(url, { method, headers, body, cache: "no-store" });
+        response = await fetch(url, { method, headers, body, cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
       } catch {
         return failure(0, "unreachable", "the shop cannot be reached");
       }
@@ -154,14 +166,15 @@ export function createShop(origin: string = location.origin) {
       return request("POST", "customers", { ...form, ...(await srp.register(form.email, password)) });
     },
 
-    async login(email: string, password: string): Promise<Result<{ expires_at: string }>> {
+    async login(email: string, password: string): Promise<Result<{ expires_at: string; dropped: Merged["dropped"] }>> {
       const start = await request<{ login_id: string; salt: string; b: string }>("POST", "auth/srp/start", { email });
       if (!start.ok) return start;
       const wrong = failure(200, "wrong_proof", "the shop did not prove that it knows the key");
-      let login_id, proof;
+      let login_id, owner, proof;
       try {
         const challenge = start.data;
         login_id = challenge.login_id;
+        owner = challenge.salt;
         proof = await srp.prove(email, password, challenge.salt, challenge.b);
       } catch {
         return wrong;
@@ -175,13 +188,18 @@ export function createShop(origin: string = location.origin) {
       const key = await proof.confirm(finish.data?.m2 ?? "");
       if (!key) return wrong;
       const { session_id: id, expires_at } = finish.data;
+      const session: Session = { id, key, expiresAt: Date.parse(expires_at) - ahead, owner };
       try {
-        await set("session", { id, key, expiresAt: Date.parse(expires_at) - ahead } satisfies Session);
+        await set("session", session);
       } catch {
         return failure(0, "no_storage", "the browser does not keep the session");
       }
+      // Before anyone is told, so that the first cart read for the customer holds
+      // the guest's items. A merge that fails keeps the token for a later one.
+      const token = await kept<string>("guest");
+      const merged = token ? await send<Merged>(session, "POST", "cart/merge", { token }) : undefined;
       changed("in");
-      return { ...finish, data: { expires_at } };
+      return { ...finish, data: { expires_at, dropped: merged?.ok ? merged.data.dropped : [] } };
     },
 
     /** Forgets the session here at once, then tells the shop, whose answer may never come. */
@@ -195,6 +213,12 @@ export function createShop(origin: string = location.origin) {
     },
 
     loggedIn: async () => (await current()) !== undefined,
+
+    /** Whose session it is, while there is one. */
+    owner: async () => (await current())?.owner,
+
+    /** The token of a guest's cart, while the browser holds one. */
+    guestToken: () => kept<string>("guest"),
 
     /** Whether there is a cart to ask for: a customer's, or a guest's token. */
     hasCart: async () => (await current()) !== undefined || (await kept<string>("guest")) !== undefined,

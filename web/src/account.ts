@@ -13,6 +13,15 @@ export const email = signal("");
 export const note = signal<"confirmed" | "out">();
 /** Counts the logins, this tab's and others': what was read for one is not the next one's. */
 export const logins = signal(0);
+/** The checkout's fields, so that a login in the middle of it loses nothing. Only here, as `email`. */
+export const address: Record<string, string> = {};
+export const forgetAddress = () => Object.keys(address).forEach((name) => delete address[name]);
+let addressOf: string | undefined;
+/** The fields are one customer's: another who logs in finds them empty. */
+export function claimAddress(owner: string) {
+  if (owner !== addressOf) forgetAddress();
+  addressOf = owner;
+}
 /** A session that stopped by itself: where the customer was, and its name. */
 export const ended = signal<{ at: string; name: string }>();
 
@@ -21,6 +30,7 @@ const NAMES: Record<string, string> = { "/account": "your account", "/cart": "yo
 function changed(change: SessionChange) {
   loggedIn.value = change === "in";
   if (change === "in") logins.value++;
+  if (change === "out") forgetAddress();
   note.value = change === "out" ? "out" : undefined;
   // The page stays. What is said about it is shown where the customer is.
   const heading = document.querySelector("main h1")?.textContent;
