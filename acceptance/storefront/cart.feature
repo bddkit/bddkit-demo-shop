@@ -22,9 +22,11 @@ Feature: Cart and checkout
     And the address is confirmed
     When I am on "/cart"
     And I follow "Check out"
-    Then the page shows the heading "Log in"
+    Then the page says "New here?"
     When the customer fills in the login form
-    Then the page shows the heading "Checkout"
+    # Not by the heading first: the form that leaves has one too, and it goes stale while it is read.
+    Then the page says "Delivery address"
+    And the page shows the heading "Checkout"
     And I should be on "/checkout"
     And the page says "54.90 EUR"
     And the page fits the window
