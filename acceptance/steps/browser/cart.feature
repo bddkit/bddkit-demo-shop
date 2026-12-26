@@ -12,7 +12,7 @@ Feature: Cart and checkout steps
     Types the address into the checkout form.
 
     When I fill in "Full name" with "Ada Lovelace"
-    And I fill in "Address" with "12 Analytical Street"
+    And I fill in "Address" with "12 Brivibas iela"
     And I fill in "City" with "Riga"
     And I fill in "Postcode" with "LV-1010"
     And I fill in "Country code, two letters" with "LV"
@@ -39,3 +39,61 @@ Feature: Cart and checkout steps
     Puts the token of a guest's cart where the page keeps it.
 
     When I execute the script "return new Promise((done) => { const open = indexedDB.open('shop'); open.onsuccess = () => { const change = open.result.transaction('state', 'readwrite'); change.objectStore('state').put('<<token>>', 'guest'); change.oncomplete = () => done(); }; })"
+
+  Scenario: the customer puts {quantity:uint} of "{sku:text}" into the cart
+    Finds the product by its SKU, adds it and sets the quantity. For a cart with no other line.
+
+    Given I am on "/search?q=<<sku>>"
+    And the page says "No. <<sku>>"
+    When I click on ".grid a"
+    Then the page says "Add to cart"
+    When I press "Add to cart"
+    Then the page says "In your cart"
+    When I am on "/cart"
+    And I select "<<quantity>>" from "main select"
+    Then I expect the next assertion to pass within "10" seconds
+    And the "header" element should contain "Cart (<<quantity>>)"
+
+  @exports(guest_sku,guest_quantity)
+  Scenario: a guest puts {quantity:uint} of "{sku:text}" into a new cart
+    The same clicks before a login. The browser has no cart yet.
+
+    Given the customer puts <<quantity>> of "<<sku>>" into the cart
+    And set variable "guest_sku" to "<<sku>>"
+    And set variable "guest_quantity" to "<<quantity>>"
+
+  Scenario: the customer takes over the guest's cart
+    The login took it over, so there is nothing to press: the customer looks at the cart.
+
+    When I am on "/cart"
+
+  @imports(guest_sku,guest_quantity)
+  Scenario: the cart takes over the items
+    Checks that the guest's line is in the customer's cart.
+
+    Then the page says "Check out"
+    And the "main a[href$='sku=<<guest_sku>>']" element should be visible
+    And the "main select" field should contain "<<guest_quantity>>"
+    And the "header" element should contain "Cart (<<guest_quantity>>)"
+
+  @exports(cart_secret)
+  Scenario: a guest fills a new cart with 50 different items
+    One of each from "EL-001" to "EL-050", sent by the page's own requests: by clicks it would take too long.
+
+    When I execute the script:
+      """
+      return (async () => {
+        let token;
+        for (let n = 1; n <= 50; n++) {
+          const headers = { 'content-type': 'application/json' };
+          if (token) headers['x-cart-token'] = token;
+          const sku = 'EL-' + String(n).padStart(3, '0');
+          const answer = await fetch('/api/v1/cart/items/' + sku, { method: 'PUT', headers, body: JSON.stringify({ quantity: 1 }) });
+          if (!answer.ok) return 'refused ' + answer.status + ' ' + sku;
+          token ??= answer.headers.get('x-cart-token');
+        }
+        return token;
+      })()
+      """
+    Then variable "script_result" should match "^[0-9a-f]+$"
+    And set variable "cart_secret" to "<<script_result>>"

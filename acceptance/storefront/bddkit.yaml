@@ -1,9 +1,9 @@
 # The storefront in a browser. The stand is ../../compose.yaml with the `browser`
 # profile: the browser runs inside it and reaches the shop over HTTPS through the
 # proxy. bddkit reaches the browser and the shop's API from the host.
-# The onboarding scenario is the API suite's own file, here run by clicks.
-paths: [., ../shop/onboarding.feature]
-templates: [../steps/common/, ../steps/browser/, ../steps/api/cart.feature]
+# The onboarding and purchase scenarios are the API suite's own files, here run by clicks.
+paths: [., ../shop/onboarding.feature, ../shop/purchase.feature]
+templates: [../steps/common/, ../steps/browser/]
 
 default_api: shop
 default_browser: desktop-light
