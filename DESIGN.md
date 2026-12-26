@@ -69,8 +69,11 @@ One SVG drawing per kind of product, 20 in all: projector, tablet, monitor, lapt
 - Canvas `0 0 200 200`, front view or a slight three-quarter view, the object standing on a common baseline near y=180.
 - Outline in `currentColor`, 2.2 units, round joins. No outline is thinner than 2 units.
 - Flat fills only: no gradients, no shading, no shadows.
-- The fill comes from the product's data: the colour of the variant for clothing, the material for home goods, the cover from title and author for books, the screen size for electronics.
-- Every fill has a light and a dark value.
+- The kind is the last word of the product's slug. A kind without a drawing shows nothing.
+- What the product's data changes: the fill for the colour of the variant (clothing), the fill for the material (home goods), how large the object is drawn for the screen size (tablet, monitor, laptop, television). A projector has no screen size and has one drawing.
+- A book's cover prints the title and the author. Its colour, one of six, comes from the title alone, so it stays the same where the author is not known. Cover text scales with the drawing and is exempt from the minimum text size; the alternative text carries both.
+- Without the value the drawing is still shown: clothing and home goods are undyed, a screen is the common size (tablet 11, monitor 27, laptop 14, television 55 inches), a cover has no author.
+- Every fill has a light and a dark value, and the outline is at least 3:1 on both. They are the `--d-*` tokens of `web/src/drawing.css`; a few parts that no data changes (lamp shade, labels, screens, device bodies) have fixed ones.
 - A few inner lines say what the thing is made of or how it works (buttons, seams, wave lines on a book). No scenery, no people, no text except on book covers.
 - Alternative text comes from the product.
 - All drawings together stay under 100 KB compressed.

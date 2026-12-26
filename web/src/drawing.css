@@ -1,0 +1,89 @@
+/* Flat fills of the product drawings; the rules are in DESIGN.md, section Drawings.
+   The outline is the text colour. Classes, because the page's policy refuses inline styles. */
+:root {
+  --d-undyed: #f2eee2;
+  --d-black: #7a7d8a;
+  --d-blue: #b5c6f5;
+  --d-green: #b4ddbd;
+  --d-grey: #cdd1da;
+  --d-red: #e68f86;
+  --d-oak: #e9bd83;
+  --d-steel: #dde3ee;
+  --d-ceramic: #eea58c;
+  --d-glass: #d2efee;
+  --d-wool: #d8c6ea;
+  --d-linen: #f6e6b4;
+  --d-screen: #b5d3ff;
+  --d-cover1: #e68f86;
+  --d-cover2: #9ccbb0;
+  --d-cover3: #a9bdf0;
+  --d-cover4: #e9bd83;
+  --d-cover5: #cdb2de;
+  --d-cover6: #d9c96f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --d-undyed: #454238;
+    --d-black: #03040a;
+    --d-blue: #2d3f86;
+    --d-green: #23603d;
+    --d-grey: #575d76;
+    --d-red: #82322e;
+    --d-oak: #6d4c25;
+    --d-steel: #2b355c;
+    --d-ceramic: #7c3d2e;
+    --d-glass: #14464e;
+    --d-wool: #4b3a68;
+    --d-linen: #5b4b1e;
+    --d-screen: #27488f;
+    --d-cover1: #77322f;
+    --d-cover2: #1f5941;
+    --d-cover3: #30417f;
+    --d-cover4: #6d4c25;
+    --d-cover5: #553a6e;
+    --d-cover6: #5e5213;
+  }
+}
+
+.drawing {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.f-undyed { --fill: var(--d-undyed); }
+.f-black { --fill: var(--d-black); }
+.f-blue { --fill: var(--d-blue); }
+.f-green { --fill: var(--d-green); }
+.f-grey { --fill: var(--d-grey); }
+.f-red { --fill: var(--d-red); }
+.f-oak { --fill: var(--d-oak); }
+.f-steel { --fill: var(--d-steel); }
+.f-ceramic { --fill: var(--d-ceramic); }
+.f-glass { --fill: var(--d-glass); }
+.f-wool { --fill: var(--d-wool); }
+.f-cover1 { --fill: var(--d-cover1); }
+.f-cover2 { --fill: var(--d-cover2); }
+.f-cover3 { --fill: var(--d-cover3); }
+.f-cover4 { --fill: var(--d-cover4); }
+.f-cover5 { --fill: var(--d-cover5); }
+.f-cover6 { --fill: var(--d-cover6); }
+
+/* The parts whose colour no data changes. */
+.drawing .linen { fill: var(--d-linen); }
+.drawing .screen { fill: var(--d-screen); }
+.drawing .metal { fill: var(--d-steel); }
+
+.drawing text {
+  fill: currentColor;
+  stroke: none;
+  font-family: Besley, serif;
+  font-weight: 800;
+  text-anchor: middle;
+}
+
+.drawing .author {
+  font-family: "Libre Franklin", sans-serif;
+  font-weight: 400;
+}
