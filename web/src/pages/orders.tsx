@@ -40,10 +40,10 @@ function Mine({ at, children }: { at: string; children: ComponentChildren }) {
   return <Loading plates={1} />;
 }
 
-function Unread({ what, retry }: { what: string; retry: () => void }) {
+function Unread({ what, retry, children = "Nothing has changed. Try again in a minute." }: { what: string; retry: () => void; children?: string }) {
   return (
     <Message heading={`We could not reach ${what}`} level="h2" bad>
-      <p>Nothing has changed. Try again in a minute.</p>
+      <p>{children}</p>
       <button type="button" class="secondary" onClick={retry}>
         Try again
       </button>
@@ -283,7 +283,10 @@ function One({ id }: { id: string }) {
       <Heading>Your order</Heading>
       {!order ? (
         error ? (
-          <Unread what="your order" retry={again} />
+          // The provider sends a customer here right after the card: the order is asked for again by itself.
+          <Unread what="your order" retry={again}>
+            If you have just paid, your payment is not lost. This page asks again by itself.
+          </Unread>
         ) : (
           <Loading plates={1} />
         )
