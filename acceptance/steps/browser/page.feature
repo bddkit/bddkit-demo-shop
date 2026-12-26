@@ -18,6 +18,8 @@ Feature: Page steps
     Nothing sticks out to the side.
 
     When I execute the script "return document.documentElement.scrollWidth <= document.documentElement.clientWidth ? 'fits' : document.documentElement.scrollWidth + ' > ' + document.documentElement.clientWidth"
+    # A failed comparison keeps no picture by itself.
+    And I take a screenshot
     Then variable "script_result" should be equal to "fits"
 
   Scenario: the page has no accessibility violations
@@ -33,4 +35,6 @@ Feature: Page steps
       return axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']}})
         .then(result => result.violations.map(v => v.id + ' at ' + v.nodes.map(n => n.target.join(' ')).join(', ')).join('; ') || 'none');
       """
+    # A failed comparison keeps no picture by itself.
+    And I take a screenshot
     Then variable "script_result" should be equal to "none"
