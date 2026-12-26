@@ -25,7 +25,8 @@ Feature: Cart and checkout steps
     Then I should have "orders" with "customer_id: <<customer_id>>"
     When I extract "payment_url" from "orders" with "customer_id: <<customer_id>>" as "payment_url"
     Then variable "payment_url" should match "^https://local-demo-pay\.bddkit\.dev/pay/"
-    Given I expect the next assertion to pass within "10" seconds
+    # A failed poll takes a screenshot, which hangs for 10 seconds while the browser changes sites.
+    Given I expect the next assertion to pass within "30" seconds
     Then I should be on "<<payment_url>>"
 
   @exports(customer_id)

@@ -222,13 +222,15 @@ If the provider refuses to close the payment of an order past its deadline, the 
 
 ## Payment provider
 
-[`payment-provider/`](payment-provider/) is a second program in the same image, at <http://127.0.0.1:8081>. It keeps payments in memory and answers only the API; there is no payment page. Its `url` for a payment is on `https://local-demo-pay.bddkit.dev`, which the proxy serves. An error has the same form as in the shop's API, except that a body that is not the expected JSON is refused in plain text.
+[`payment-provider/`](payment-provider/) is a second program in the same image, at <http://127.0.0.1:8081>. It keeps payments in memory. It is another company's site, Tollgate Pay: it shares no code or style with the shop. Its `url` for a payment is a page on `https://local-demo-pay.bddkit.dev`, which the proxy serves, with a card field; the page waits for the result, offers another try after a decline and sends a paid customer back to the shop. An error has the same form as in the shop's API, except that a body that is not the expected JSON is refused in plain text.
 
 | Request | Access | What it does |
 | --- | --- | --- |
-| `POST /v1/payments` with `reference`, `amount_cents`, `currency` | API secret | 201 with `id`, `status` and `url`; the same `reference` returns the same payment, whatever the other fields say |
+| `POST /v1/payments` with `reference`, `amount_cents`, `currency`, optional `return_url` | API secret | 201 with `id`, `status` and `url`; the same `reference` returns the same payment, whatever the other fields say; `return_url`, an absolute `http` or `https` address, is where the page sends the customer back to (the shop gives the order's page) |
 | `GET /v1/payments/{id}` | API secret | the payment, with its `status`: `open`, `processing`, `paid` or `cancelled` |
 | `POST /v1/payments/{id}/cancel` | API secret | 200, also when already cancelled; 409 while a card is processed or after it was paid |
+| `GET /pay/{id}` | open | the payment page; the return address is never taken from the query string |
+| `GET /pay/{id}/status` | open | `status` and `last_result` (`null`, `declined` or `paid`), nothing else |
 | `POST /pay/{id}` with `card` | open | 202, the result follows; 409 for a payment that is not open; 422 for an unknown card |
 
 The API secret goes in `Authorization: Bearer <secret>`. The card `4242424242424242` pays; `4000000000000002` is declined and leaves the payment open. The result comes after `PAYMENT_RESULT_DELAY_MS`.

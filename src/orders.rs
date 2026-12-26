@@ -262,7 +262,13 @@ pub async fn place(
     let id = Uuid::now_v7().to_string();
     let payment = state
         .payments
-        .create(&secret, &id, cart.total_cents, cart.currency)
+        .create(
+            &secret,
+            &id,
+            cart.total_cents,
+            cart.currency,
+            &format!("{}/orders/{id}", state.public_url),
+        )
         .await?;
     let new = Placing {
         id: &id,

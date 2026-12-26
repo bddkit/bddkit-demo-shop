@@ -50,6 +50,8 @@ struct AppState {
     session_ttl: Duration,
     sessions: Arc<Sessions>,
     payments: Arc<Payments>,
+    /// Where customers reach the shop.
+    public_url: Arc<str>,
     order_ttl: Duration,
     webhook_tolerance: Duration,
 }
@@ -122,6 +124,7 @@ async fn state(config: &ServeConfig) -> Result<AppState, Error> {
             config.secret_ttl,
             config.upstream_timeout,
         )?),
+        public_url: config.public_url.as_str().into(),
         order_ttl: config.order_ttl,
         webhook_tolerance: config.webhook_tolerance,
     };
