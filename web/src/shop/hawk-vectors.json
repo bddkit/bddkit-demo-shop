@@ -1,0 +1,52 @@
+[
+  {
+    "body": null,
+    "header": "Hawk id=\"session-1\", ts=\"1790000000\", nonce=\"nonce-0\", hash=\"B0weSUXsMcb5UhL41FZbrUJCAotzSI3HawE1NPLRUz8=\", mac=\"KHvqjR/eARCxxVPu1uZYdCtwjc+OkDru+s4JnNPoNv0=\"",
+    "id": "session-1",
+    "key": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "method": "GET",
+    "nonce": "nonce-0",
+    "ts": 1790000000,
+    "url": "http://127.0.0.1:8080/api/v1/me"
+  },
+  {
+    "body": null,
+    "header": "Hawk id=\"session-1\", ts=\"1790000001\", nonce=\"nonce-1\", hash=\"B0weSUXsMcb5UhL41FZbrUJCAotzSI3HawE1NPLRUz8=\", mac=\"Mqd7wz60uD9Nit82vOdKHwTlO4gudcvPl0iyTjUmmFw=\"",
+    "id": "session-1",
+    "key": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "method": "GET",
+    "nonce": "nonce-1",
+    "ts": 1790000001,
+    "url": "https://local-demo-shop.bddkit.dev/api/v1/products?q=tea%20pot&sort=price"
+  },
+  {
+    "body": null,
+    "header": "Hawk id=\"session-1\", ts=\"1790000002\", nonce=\"nonce-2\", hash=\"B0weSUXsMcb5UhL41FZbrUJCAotzSI3HawE1NPLRUz8=\", mac=\"Y/eo8+IXMT/Rs6KN3Ca4U/3nNKgSLlXBdzZ+FaUd6/A=\"",
+    "id": "session-1",
+    "key": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "method": "DELETE",
+    "nonce": "nonce-2",
+    "ts": 1790000002,
+    "url": "https://local-demo-shop.bddkit.dev/api/v1/sessions/current"
+  },
+  {
+    "body": "{\"quantity\":2}",
+    "header": "Hawk id=\"session-1\", ts=\"1790000003\", nonce=\"nonce-3\", hash=\"sF6rEVY1qtIhHu6X8oNIE6WBgGHcSNpP7PPud1GODRQ=\", mac=\"n5SPNZL2TSZP99HgXOGhP7QO/ZFASOS17QybYsUYeBE=\"",
+    "id": "session-1",
+    "key": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "method": "PUT",
+    "nonce": "nonce-3",
+    "ts": 1790000003,
+    "url": "https://local-demo-shop.bddkit.dev/api/v1/cart/items/BK-035"
+  },
+  {
+    "body": "{\"address\":{\"recipient\":\"Zoë Ω\",\"city\":\"Rīga\"}}",
+    "header": "Hawk id=\"session-1\", ts=\"1790000004\", nonce=\"nonce-4\", hash=\"+LlsFjhKUgw/+32mvkz3DBMok7MuCcu/zLgAY5hAyQk=\", mac=\"R55KFx7dB0ObvnVXLPvbOQHZDkGLX8Zjq9K/vdrio/s=\"",
+    "id": "session-1",
+    "key": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+    "method": "POST",
+    "nonce": "nonce-4",
+    "ts": 1790000004,
+    "url": "http://localhost/api/v1/orders"
+  }
+]

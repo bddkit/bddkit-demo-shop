@@ -300,4 +300,38 @@ mod tests {
             first + 2 * SKEW + Duration::from_secs(1)
         ));
     }
+
+    /// The headers the page's tests expect of its signer, each accepted here.
+    #[test]
+    fn the_pages_vectors_are_accepted() {
+        let file = include_str!("../web/src/shop/hawk-vectors.json");
+        let vectors: Vec<Value> = serde_json::from_str(file).unwrap();
+        assert!(!vectors.is_empty());
+        for v in &vectors {
+            let text = |name: &str| v[name].as_str().unwrap();
+            let url: axum::http::Uri = text("url").parse().unwrap();
+            let body = v["body"].as_str();
+            let mut request = Request::builder()
+                .method(text("method"))
+                .uri(url.path_and_query().unwrap().as_str())
+                .header(HOST, url.authority().unwrap().as_str());
+            if url.scheme_str() == Some("https") {
+                request = request.header(FORWARDED_PROTO, "https");
+            }
+            if body.is_some() {
+                request = request.header(CONTENT_TYPE, "application/json");
+            }
+            let (parts, ()) = request.body(()).unwrap().into_parts();
+            let header = parse(text("header")).unwrap();
+            // The times of the vectors are fixed.
+            let any_time = Duration::from_secs(u64::from(u32::MAX));
+            let body = body.unwrap_or_default().as_bytes();
+            let key = text("key");
+            assert!(
+                signed(key, &header, &parts, body, any_time),
+                "{}",
+                text("url")
+            );
+        }
+    }
 }
