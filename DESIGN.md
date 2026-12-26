@@ -116,4 +116,6 @@ Another company's site: Tollgate Pay. It shares no code, font, colour or compone
 
 ### Orders (#56)
 
-List: ruled rows with order number, date, total, status. Order page: status box first, then time left to pay with "Pay" and "Cancel order", the lines, the delivery address. The status changes in place.
+List: ruled rows with order number, date, total, status; the number links to the order. The profile links to the list. An empty list says so and links home.
+
+Order page: status box first, then, while it awaits payment, the time left in whole minutes with "Pay" and "Cancel order", then the order number and date, the lines, the amounts and the delivery address. The page asks the shop again until the order is paid, cancelled or expired, so the status changes in place; only the status box is announced. A line that names no product has no link and no drawing. When the time is over, the buttons go, and a reader who was on one is taken to the heading. A cancel leads to the list; a refused one says why above the buttons and takes the focus, with a card that was being checked named as such. What a refusal says of an order that awaits payment is not shown once it no longer does. A guest gets the login form at the same address. An unknown order, or another customer's, is "Order not found" with a link to the list.

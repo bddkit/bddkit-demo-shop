@@ -183,6 +183,18 @@ button.bad { border-color: var(--bad); color: var(--bad); }
 .button { display: flex; align-items: center; justify-content: center; min-height: 44px; background: var(--ink); color: var(--bg); font-weight: 700; text-decoration: none; }
 .totals td { text-align: right; }
 
+/* The orders: ruled rows, and the status in a ruled box. */
+.orders { border-top: 1px solid var(--rule); }
+.orders li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.orders a { display: inline-block; min-height: 24px; }
+.status { display: inline-block; border: 1px solid var(--rule); padding: 4px 14px; font-weight: 700; }
+.status.paid { border-color: var(--good); color: var(--good); }
+.order-status { margin-bottom: 14px; }
+.pay { display: flex; flex-direction: column; gap: 14px; max-width: 28rem; margin-bottom: 14px; }
+.pay p { margin: 0; }
+address { font-style: normal; }
+.narrow { display: none; }
+
 /* Only while the filters are open: closed ones must stay openable after a resize. */
 @media (min-width: 820px) {
   .filters[open] summary { display: none; }
@@ -205,4 +217,5 @@ button.bad { border-color: var(--bad); color: var(--bad); }
   .lines .price { grid-column: 2 / -1; }
   .lines tbody td:last-child { grid-column: 2 / -1; }
   [role="search"] { flex-basis: 100%; }
+  .narrow { display: inline; }
 }

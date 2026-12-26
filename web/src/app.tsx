@@ -6,6 +6,7 @@ import { Account, Confirm, Login, Register, SessionNote } from "./pages/account"
 import { Cart, Checkout, DroppedNote } from "./pages/cart";
 import { Home } from "./pages/home";
 import { Listing } from "./pages/list";
+import { OrderPage, Orders } from "./pages/orders";
 import { NotFound, SHOP, title } from "./pages/parts";
 import { ProductPage } from "./pages/product";
 import { navigate, path, search } from "./router";
@@ -24,6 +25,7 @@ function under(prefix: string, address: string): string | undefined {
 function Page({ at, query }: { at: string; query: string }) {
   const category = under("/category/", at);
   const product = under("/product/", at);
+  const order = under("/orders/", at);
   // Each page sets its title once it knows its name.
   title(SHOP);
   if (at === "/") return <Home shop={SHOP} />;
@@ -33,6 +35,8 @@ function Page({ at, query }: { at: string; query: string }) {
   if (at === "/confirm") return <Confirm query={query} />;
   if (at === "/login") return <Login key={query} query={query} />;
   if (at === "/account") return <Account />;
+  if (at === "/orders") return <Orders />;
+  if (order) return <OrderPage key={at} id={order} />;
   if (at === "/search") return <Listing key={at} query={query} />;
   if (category) return <Listing key={at} category={category} query={query} />;
   if (product) return <ProductPage key={at} slug={product} query={query} />;

@@ -163,7 +163,7 @@ export function Confirm({ query }: { query: string }) {
 /** What happened to the session, above the page it concerns. Always there, so that a screen reader hears it. */
 export function SessionNote() {
   const here = path.value + search.value;
-  const form = path.value === "/login" || path.value === "/account" || (path.value === "/checkout" && loggedIn.value === false);
+  const form = path.value === "/login" || path.value === "/account" || ((path.value === "/checkout" || path.value === "/orders" || path.value.startsWith("/orders/")) && loggedIn.value === false);
   const lost = ended.value;
   const at = path.value === "/login" ? returnPath(search.value) : here;
   return (
@@ -252,6 +252,9 @@ function Profile() {
               ))}
             </tbody>
           </table>
+          <p>
+            <a href="/orders">Your orders</a>
+          </p>
           <button type="button" class="secondary" disabled={busy} onClick={logout}>
             {busy ? "Logging out…" : "Log out"}
           </button>

@@ -25,7 +25,7 @@ export function claimAddress(owner: string) {
 /** A session that stopped by itself: where the customer was, and its name. */
 export const ended = signal<{ at: string; name: string }>();
 
-const NAMES: Record<string, string> = { "/account": "your account", "/cart": "your cart", "/checkout": "your checkout" };
+const NAMES: Record<string, string> = { "/account": "your account", "/cart": "your cart", "/checkout": "your checkout", "/orders": "your orders" };
 
 function changed(change: SessionChange) {
   loggedIn.value = change === "in";
@@ -34,7 +34,7 @@ function changed(change: SessionChange) {
   note.value = change === "out" ? "out" : undefined;
   // The page stays. What is said about it is shown where the customer is.
   const heading = document.querySelector("main h1")?.textContent;
-  const name = NAMES[location.pathname] ?? heading ?? "the page you were on";
+  const name = NAMES[location.pathname] ?? (location.pathname.startsWith("/orders/") ? "your order" : heading) ?? "the page you were on";
   ended.value = change === "ended" ? { at: location.pathname + location.search, name } : undefined;
 }
 
