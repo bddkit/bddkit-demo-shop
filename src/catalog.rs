@@ -186,6 +186,8 @@ struct Listed {
     product: product::Model,
     /// Any of its variants can be bought.
     in_stock: bool,
+    /// A page draws a product in one of their colours and names its SKU.
+    variants: Vec<variant::Model>,
 }
 
 #[derive(Serialize)]
@@ -218,22 +220,25 @@ pub async fn products(
                 .all(&state.db),
         )
         .await?;
-    let in_stock: Vec<String> = state
+    let mut variants = state
         .query(
             variant::Entity::find()
-                .select_only()
-                .column(variant::Column::Product)
                 .filter(variant::Column::Product.is_in(items.iter().map(|p| p.slug.as_str())))
-                .filter(variant::Column::Stock.gt(0))
-                .into_tuple()
+                .order_by_asc(variant::Column::Sku)
                 .all(&state.db),
         )
         .await?;
     let items = items
         .into_iter()
-        .map(|product| Listed {
-            in_stock: in_stock.contains(&product.slug),
-            product,
+        .map(|product| {
+            let own: Vec<_> = variants
+                .extract_if(.., |variant| variant.product == product.slug)
+                .collect();
+            Listed {
+                in_stock: own.iter().any(|variant| variant.stock > 0),
+                variants: own,
+                product,
+            }
         })
         .collect();
     Ok(Json(Page {

@@ -227,3 +227,8 @@ Feature: Catalog steps
     And the query parameter "q" is "<<text>>"
     When I request "/api/v1/products" using HTTP GET
     Then the response code is 200
+
+  Scenario: "{name:text}" is listed with a variant of color "{color:text}"
+    Checks that the list sends the variant.
+
+    Then the JSON node "items[name='<<name>>'].variants[attributes.color='<<color>>']" should exist

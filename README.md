@@ -193,7 +193,7 @@ The API takes and returns JSON. An error has the form `{"error": {"code": "…",
 | --- | --- |
 | `GET /healthz` | 200 when Postgres and Vault answer |
 | `GET /api/v1/categories` | the categories, each with its `filters`: a `name` for `attr.<name>` and its `values` |
-| `GET /api/v1/products` | filters `category`, `q`, `price_min`, `price_max`, `attr.<name>` (10 at most); `sort`, `page`, `per_page`; `q` matches a part of the name or an exact SKU; each product has `in_stock` |
+| `GET /api/v1/products` | filters `category`, `q`, `price_min`, `price_max`, `attr.<name>` (10 at most); `sort`, `page`, `per_page`; `q` matches a part of the name or an exact SKU; each product has `in_stock` and its `variants` |
 | `GET /api/v1/products/{slug}` | one product with its variants |
 | `POST /api/v1/customers` | register: `email`, `name`, `phone`, `salt`, `verifier` |
 | `POST /api/v1/customers/confirm` | confirm with `email` and `code` |
