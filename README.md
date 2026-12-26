@@ -124,6 +124,14 @@ The API suites do not use the proxy: they stay on plain HTTP.
 
 The pages are in [`web/`](web/): Preact and TypeScript, built with Vite, with a router of its own. The image builds them and the shop serves them from the folder in `SHOP_WEB_DIR`. A path outside `/api`, `/webhooks` and `/healthz` returns the page with 200, so a deep link survives a reload; an unknown address shows a page that says so. Without the setting the shop has no pages. The page runs its own scripts and styles only (`Content-Security-Policy`).
 
+[`web/src/shop/`](web/src/shop/) is how the pages talk to the shop; no page uses it yet. The SRP client keeps the password in the page, refuses a shop that does not prove it knows the key, and stores the session key in IndexedDB as a `CryptoKey` that cannot be exported. A session is shared by all tabs. Requests are signed with Hawk, their time taken from the `Date` header of the shop's answers. The vectors of its tests are held to the shop's own code by tests in [`src/login.rs`](src/login.rs) and [`src/sessions.rs`](src/sessions.rs). With the stand up, this runs 1,000 logins and as many wrong passwords:
+
+```sh
+cd web
+npm ci
+SHOP_URL=http://127.0.0.1:8080 npm test -- stand
+```
+
 [`acceptance/storefront/`](acceptance/storefront/) opens the pages in a real browser at desktop and phone width, in the light and the dark theme, and checks each with [axe-core](https://github.com/dequelabs/axe-core) for WCAG 2 A and AA. The test puts axe-core into the page; the shop never ships it. The browser runs in the stand and reaches the shop over HTTPS through the proxy:
 
 ```sh
