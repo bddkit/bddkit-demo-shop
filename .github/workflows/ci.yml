@@ -53,8 +53,12 @@ jobs:
         run: docker compose up --wait --wait-timeout 180
       - name: Without a profile there is no browser and port 443 is free
         run: |
-          test -z "$(docker images -q selenium/standalone-chromium)"
-          test -z "$(ss -Hltn 'sport = :443')"
+          # What Docker holds and publishes, not the runner: the claim is about
+          # the stand. Printed, so that a failure says which half.
+          docker images --format '{{.Repository}}:{{.Tag}}' | tee images.txt
+          docker ps --format '{{.Names}} {{.Ports}}' | tee ports.txt
+          if grep -E '^selenium/' images.txt; then exit 1; fi
+          if grep -F ':443->' ports.txt; then exit 1; fi
       # A developer's `curl`: the names, the local CA and HTTPS through the proxy.
       - name: HTTPS on the local names
         run: |
