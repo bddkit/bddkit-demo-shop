@@ -1,0 +1,105 @@
+# Design
+
+Direction: catalogue plates. The shop reads as a mail-order general catalogue printed in one blue ink: ruled plates, line drawings, item numbers, a price on every plate. It was picked over a floor directory with one colour per department and over shelves with hanging price tickets.
+
+A page that needs something this file does not hold changes this file in the same pull request.
+
+## Colour
+
+One ink on one paper. Tokens are CSS custom properties, switched by `prefers-color-scheme`.
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `--bg` | `#f4f7fb` | `#0c1233` | page |
+| `--ink` | `#14256b` | `#e4e9ff` | text, drawing outlines, primary button fill |
+| `--mute` | `#44538f` | `#b0bae6` | secondary text |
+| `--rule` | `#14256b` | `#8c9be0` | rules and borders |
+| `--bad` | `#b3261e` | `#ff9d94` | errors, sold out, declined |
+| `--good` | `#1d6b3a` | `#8fdcab` | paid, confirmed |
+
+Every text token is at least 6:1 on `--bg` in both themes. `--bad` and `--good` always come with words; colour is never the only signal. The primary button is `--ink` with `--bg` text.
+
+## Type
+
+Two families, self-hosted from the shop's own origin (both OFL), because the Content-Security-Policy allows nothing else: **Besley** for the shop name, headings and figure captions; **Libre Franklin** for everything else.
+
+| Step | Size | Family, weight |
+| --- | --- | --- |
+| Masthead | `clamp(1.75rem, 4.5vw, 3.5rem)` | Besley 800 |
+| Page title | `clamp(1.75rem, 3.4vw, 2.75rem)` | Besley 800 |
+| Plate title | `1.1875rem` | Besley 800 |
+| Price, large | `2rem` | Libre Franklin 700 |
+| Body | `1rem` | Libre Franklin 400 |
+| Small (item numbers, hints) | `0.875rem` | Libre Franklin 400 |
+
+Nothing is smaller than `0.875rem`. Prices, quantities and item numbers use tabular numerals. Text runs to 65ch at most.
+
+## Space and rules
+
+Space steps: 4, 8, 14, 22, 28px. The sheet is at most 1240px wide with 28px side padding, 14px below 820px. Corners are square and there are no shadows. Structure comes from rules: a 5px double rule under the masthead and above the footer, 1px solid rules between plates and table rows, a 1px dotted rule between a plate's text and its price.
+
+## Components and states
+
+- **Masthead:** shop name, "Log in" or the profile link, "Cart (n)", then an index row with the four departments and a search field for name or SKU. The current department is underlined with a 3px rule.
+- **Plate:** drawing, name, one line, then item number and price on one baseline. The whole plate links to the product; the link text is the product name. Hover and focus thicken the border to 2px. A sold-out plate says "Sold out" in `--bad` and stays a link.
+- **Plate grid:** shared borders, three columns, two below 820px. A lead plate may span two rows. The last row is always filled: the last plate spans what is left.
+- **Figure:** large drawing in a ruled box with an italic caption naming the item number and the colour shown.
+- **Button:** full width in a form, at least 44px high. Primary is filled; secondary is a 1px border; a destructive action is secondary with `--bad` text. A busy button keeps its width, is disabled and says what it is doing ("Adding…").
+- **Field:** visible label above, 1px border, 44px high. An error is a line in `--bad` below the field, tied to it with `aria-describedby`; typed text is kept.
+- **Choice (size, colour):** joined boxes backed by radio buttons. Selected is filled. Sold out is struck through, disabled, and says "sold out".
+- **Message:** a ruled box, 2px border in `--bad` or `--rule`, a short heading and the next step. No toast, no modal.
+- **Table:** specifications, cart and order lines. Below 820px a cart line stacks, drawing on the left.
+- **Status:** plain words ("Awaiting payment", "Paid", "Cancelled", "Expired") in a ruled box; "Paid" in `--good`.
+- **Loading:** ruled empty plates of the final size, with "Loading" as text.
+- **Focus:** 3px `--ink` outline, 2px offset, on every interactive element.
+- **Motion:** none beyond a 150ms border change on hover. A status that changes by itself is announced through `aria-live="polite"`.
+
+## Voice
+
+Warm, plain, short, like a shopkeeper. Buttons name their action. An error says what happened and what to do next, and what was kept ("We could not reach our vault. What you typed is still here; try again in a minute.").
+
+## Demo note
+
+One sentence in the footer of every page: "This is a demo shop: nothing is shipped and no money moves. It is the test target of bddkit." Registration and checkout repeat it in one short line above their primary button. The payment page lists the test cards.
+
+## Drawings
+
+One SVG drawing per kind of product, 20 in all: projector, tablet, monitor, laptop, television, atlas, almanac, chronicle, stories, handbook, sweater, shirt, trousers, jacket, parka, chair, kettle, shelf, rug, lamp.
+
+- Canvas `0 0 200 200`, front view or a slight three-quarter view, the object standing on a common baseline near y=180.
+- Outline in `currentColor`, 2.2 units, round joins. No outline is thinner than 2 units.
+- Flat fills only: no gradients, no shading, no shadows.
+- The fill comes from the product's data: the colour of the variant for clothing, the material for home goods, the cover from title and author for books, the screen size for electronics.
+- Every fill has a light and a dark value.
+- A few inner lines say what the thing is made of or how it works (buttons, seams, wave lines on a book). No scenery, no people, no text except on book covers.
+- Alternative text comes from the product.
+- All drawings together stay under 100 KB compressed.
+
+## Page briefs
+
+### Catalog and product pages (#52)
+
+- **Home:** page title and one shopkeeper sentence for the featured shelf, then the plate grid with a lead plate, then the four departments as a ruled list with what each holds. No hero banner.
+- **Category and search:** page title with the count, filters as a ruled column on the left (a disclosure above the grid on a phone), sorting above the grid, plates, pages below. Nothing found says so and offers to clear the filters.
+- **Product:** figure on the left three fifths; name, description, price, choices, "Add to cart", specification table with the SKU on the right. On a phone the figure comes first. Unknown product and unavailable catalog are messages with a link home.
+
+### Account pages (#53)
+
+One column, at most 28rem, under the masthead. Registration, code from the letter (with "Send a new code"), login, profile with the customer number, logout. Every refusal has its own message. An ended session is a message above the login form that names the page the customer returns to.
+
+### Cart and checkout (#54)
+
+Cart is a table: small drawing, name and variant, quantity, line total, "Remove". Below it goods, delivery, VAT included, total, and how much is missing to free delivery. Sold-out lines are marked in the table. A changed amount is a message with the old and the new total before the order can be placed again. Checkout is the address form and the same totals.
+
+### The provider's payment page (#55)
+
+Another company's site: Tollgate Pay. It shares no code, font, colour or component with the shop.
+
+- One narrow column (24rem) centred on a neutral ground, system font, rounded 8px fields, its name set in capitals with a barrier bar drawn under it.
+- Ground `#f2f2f0` / `#161616`, text `#1c1c1c` / `#ededeb`, secondary `#5a5a57` / `#b4b4af`, error `#9a2c00` / `#ffa47a`, button `#f2b705` with `#1c1c1c` text in both themes.
+- Order of the page: name, amount and reference, card field, "Pay" button, the two test cards (`4242 4242 4242 4242` pays, `4000 0000 0000 0002` is declined).
+- States: waiting ("Checking the card" with the button disabled), declined (message above the field, field kept), paid (back to the shop), cancelled, already paid, unknown payment (no link; says to return to the shop).
+
+### Orders (#56)
+
+List: ruled rows with order number, date, total, status. Order page: status box first, then time left to pay with "Pay" and "Cancel order", the lines, the delivery address. The status changes in place.
