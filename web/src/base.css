@@ -1,0 +1,6 @@
+/* The browser's own colours, light or dark. The background is named so that a
+   contrast check sees the one that is drawn. */
+:root {
+  color-scheme: light dark;
+  background: Canvas;
+}

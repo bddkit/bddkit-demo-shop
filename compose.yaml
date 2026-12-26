@@ -1,7 +1,8 @@
 # The whole stand: `docker compose up --wait`. Vault runs in dev mode with a
 # fixed token and Postgres keeps its data in memory, so every port is bound to
 # 127.0.0.1 and the stand is reset as a whole: `docker compose --profile https
-# down`, the profile for the proxy.
+# --profile browser --profile video down`, the profiles for the proxy, the browser
+# and its recorder.
 services:
   postgres:
     image: postgres:18.7-bookworm
@@ -124,6 +125,8 @@ services:
       SHOP_ORDER_TTL_SECS: "900"
       SHOP_WEBHOOK_TOLERANCE_SECS: "300"
       SHOP_EXPIRY_INTERVAL_SECS: "1"
+      # The storefront, built into the image.
+      SHOP_WEB_DIR: /srv/web
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -142,7 +145,7 @@ services:
   # HTTPS on the local names, for a browser. The API suites go past it, over
   # plain HTTP. Its CA is made on the first start and stays in a volume.
   proxy:
-    profiles: [https]
+    profiles: [https, browser]
     build: ./proxy
     image: bddkit-demo-shop-proxy
     pull_policy: build
@@ -168,5 +171,47 @@ services:
       timeout: 5s
       retries: 30
 
+  # The browser of the storefront suite, for x86_64 and arm64. It reaches the
+  # shop through the proxy, by the names above.
+  browser:
+    profiles: [browser]
+    image: selenium/standalone-chromium:156.0-20261212
+    shm_size: 2g
+    environment:
+      # The suite holds four sessions for each file that runs at the same time.
+      # Set BROWSER_SESSIONS=1 to film, see `video`.
+      SE_NODE_MAX_SESSIONS: ${BROWSER_SESSIONS:-8}
+      SE_NODE_OVERRIDE_MAX_SESSIONS: "true"
+      # The address given to bddkit for the console and network connection.
+      SE_NODE_GRID_URL: http://127.0.0.1:4444
+    ports:
+      - "127.0.0.1:4444:4444"
+    depends_on:
+      proxy:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/opt/bin/check-grid.sh"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Films the screen of the browser. It comes from the same release as the
+  # browser. It follows one session slot, so it needs BROWSER_SESSIONS=1 and then
+  # writes one file for each session.
+  video:
+    profiles: [video]
+    image: selenium/video:ffmpeg-9.0.3-20261212
+    network_mode: service:browser
+    depends_on:
+      browser:
+        condition: service_healthy
+    environment:
+      DISPLAY_CONTAINER_NAME: localhost
+      SE_VIDEO_RECORD_STANDALONE: "true"
+      SE_VIDEO_FILE_NAME: auto
+    volumes:
+      - videos:/videos
+
 volumes:
   proxy-ca:
+  videos:

@@ -1,7 +1,7 @@
 # Key rotation, a changed webhook key, a second seed load, a paused Vault, a paused payment provider
 # and a lost webhook, run after ../bddkit.yaml on the stand of ../../compose.yaml: it changes the whole stand.
 paths: [.]
-templates: [../steps/]
+templates: [../steps/common/, ../steps/api/]
 
 default_api: shop
 

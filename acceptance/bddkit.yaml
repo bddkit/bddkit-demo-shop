@@ -1,7 +1,7 @@
 # The stand of ../compose.yaml. The addresses and credentials are the fixed
 # ones of that local stand.
 paths: [shop/, internals/]
-templates: [steps/]
+templates: [steps/common/, steps/api/]
 
 default_api: shop
 default_vault: root

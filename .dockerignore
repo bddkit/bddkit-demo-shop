@@ -7,3 +7,6 @@ proxy
 compose.yaml
 deny.toml
 ca.crt
+web/node_modules
+web/dist
+.claude
