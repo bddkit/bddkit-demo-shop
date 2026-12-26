@@ -176,6 +176,17 @@ docker compose unpause vault
 docker compose unpause payment-provider
 ```
 
+## Storefront maintenance suite
+
+[`acceptance/storefront-maintenance/`](acceptance/storefront-maintenance/) shows what a customer sees in the browser while something behind the shop is down: the account pages and a payment that arrives while Vault does not answer, a checkout and the provider's page while the provider does not, and the checkout after a restart of the shop. It needs the browser of the [storefront](#storefront) suite:
+
+```sh
+docker compose --profile browser up --wait
+bddkit run --config acceptance/storefront-maintenance/bddkit.yaml
+```
+
+It pauses the Vault container and the payment provider and restarts the shop, which logs everyone out, so nothing else should use the stand meanwhile. It uses the same [guard](#maintenance-suite) as the maintenance suite and `curl` to wait for the restarted shop. It can be run again on the same stand.
+
 ## Reset the stand
 
 ```sh

@@ -112,13 +112,6 @@ jobs:
       - name: bddkit run (storefront)
         if: ${{ !cancelled() && steps.storefront-doctor.outcome == 'success' }}
         run: bddkit run --config acceptance/storefront/bddkit.yaml --artifacts-dir artifacts
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: screenshots
-          path: artifacts
-          if-no-files-found: ignore
-
       # After the main run: it rotates the key, loads the seed again and pauses
       # Vault for the whole stand.
       - name: bddkit doctor (maintenance)
@@ -134,6 +127,26 @@ jobs:
       # Again on the same stand: the run must be repeatable.
       - name: bddkit run (maintenance, again)
         run: bddkit run --config acceptance/maintenance/bddkit.maintenance.yaml
+
+      # Last: it pauses Vault and the provider and restarts the shop, which ends every session.
+      - name: bddkit doctor (storefront maintenance)
+        id: outage-doctor
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: |
+          bddkit doctor --config acceptance/storefront-maintenance/bddkit.yaml --live | tee doctor.txt
+          grep -qx 'no problems found' doctor.txt
+      - name: bddkit run (storefront maintenance)
+        if: ${{ !cancelled() && steps.outage-doctor.outcome == 'success' }}
+        run: bddkit run --config acceptance/storefront-maintenance/bddkit.yaml --artifacts-dir artifacts/outages
+      - name: bddkit run (storefront maintenance, again)
+        run: bddkit run --config acceptance/storefront-maintenance/bddkit.yaml --artifacts-dir artifacts/outages-again
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: screenshots
+          path: artifacts
+          if-no-files-found: ignore
 
       - name: Collect the stand's logs
         if: failure()

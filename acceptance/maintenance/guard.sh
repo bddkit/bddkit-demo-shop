@@ -1,7 +1,8 @@
 #!/bin/sh
 # Unpauses a compose service when stopped, or when the process that started the
 # guard is gone, so that a scenario never leaves the service paused.
-# Usage: exec sh guard.sh <service>, from the root of the repository.
+# Usage: exec sh guard.sh <service>, from the folder of `compose.yaml` or one
+# below it, where `docker compose` finds it.
 # `exec` makes that process `bddkit` itself and not an intermediate shell.
 service=${1:?usage: guard.sh <service>}
 

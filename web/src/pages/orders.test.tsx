@@ -27,11 +27,14 @@ let cancel: () => Response | Promise<Response>;
 let cancels: number;
 let expires: string;
 let ahead: number;
+/** How many asks for the order get no order. */
+let down: number;
 const json = (data: unknown, code = 200) => new Response(JSON.stringify(data), { status: code, headers: { date: new Date(Date.now() + ahead).toUTCString() } });
 
 vi.stubGlobal("fetch", async (url: URL) => {
   const at = String(url).split("/api/v1/")[1]!;
   if (at === "orders/o1/cancel") return cancels++, cancel();
+  if (at === "orders/o1" && down-- > 0) return json({ error: { code: "vault_unavailable", message: "" } }, 503);
   if (at === "orders/o1") return json({ ...order, status, expires_at: expires });
   return json({ items: [] });
 });
@@ -58,6 +61,7 @@ async function open() {
 beforeEach(() => {
   expires = order.expires_at;
   ahead = 0;
+  down = 0;
 });
 
 afterEach(async () => {
@@ -143,4 +147,11 @@ test("the time is the shop's, and a passed one takes the buttons away", async ()
   await has("The time to pay is over.", 5000);
   expect(button("Cancel order")).toBeUndefined();
   expect(root.querySelector("main a.button")).toBeNull();
+});
+
+test("an order that cannot be read is asked for again, and the page says so", async () => {
+  down = 1;
+  await open();
+  await has("If you have just paid, your payment is not lost. This page asks again by itself.");
+  await has("Awaiting payment", 5000);
 });
