@@ -28,6 +28,8 @@ struct Provider {
     created: Mutex<Vec<String>>,
     cancelled: Mutex<Vec<String>>,
     meanwhile: Mutex<Option<String>>,
+    /// The bodies of the requests for a payment.
+    asked: Mutex<Vec<Value>>,
     /// The answer to a cancel, 200 when unset.
     closing: Mutex<Option<StatusCode>>,
 }
@@ -44,7 +46,7 @@ async fn shop_with_config() -> (String, Arc<Provider>, ServeConfig) {
     let router = Router::new()
         .route(
             "/v1/payments",
-            post(async move |headers: HeaderMap| {
+            post(async move |headers: HeaderMap, Json(body): Json<Value>| {
                 if headers["authorization"] != "Bearer payment-dev-api-secret" {
                     return Err(StatusCode::UNAUTHORIZED);
                 }
@@ -54,6 +56,7 @@ async fn shop_with_config() -> (String, Arc<Provider>, ServeConfig) {
                 }
                 // Long enough for requests sent at once to pass the first check.
                 tokio::time::sleep(Duration::from_millis(200)).await;
+                creates.asked.lock().unwrap().push(body);
                 let id = Uuid::now_v7().to_string();
                 creates.created.lock().unwrap().push(id.clone());
                 Ok(Json(json!({"id": id, "url": format!("http://pay/{id}")})))
@@ -176,6 +179,23 @@ async fn what_changes_while_the_payment_is_made_is_refused_and_the_payment_close
     assert_eq!(stock(&sku).await, 0, "only the change of the test");
     let (_, cart) = signed(&session, "GET", "cart", "").await;
     assert_eq!(cart["items"][0]["quantity"], 1, "{cart}");
+    forget(&sku).await;
+}
+
+#[tokio::test]
+async fn the_provider_is_told_to_send_the_customer_back_to_the_order() {
+    let (shop, provider) = shop().await;
+    let (_, session) = customer(&shop).await;
+    let sku = variant(1).await;
+    put(&session, &sku, 1).await;
+    let (status, placed) = order(&session).await;
+    assert_eq!(status, 201, "{placed}");
+    // Built from the public address of the settings.
+    let back = format!(
+        "http://127.0.0.1:8080/orders/{}",
+        placed["id"].as_str().unwrap()
+    );
+    assert_eq!(provider.asked.lock().unwrap()[0]["return_url"], back);
     forget(&sku).await;
 }
 

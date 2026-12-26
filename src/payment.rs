@@ -100,11 +100,13 @@ impl Payments {
         reference: &str,
         amount_cents: i64,
         currency: &str,
+        return_url: &str,
     ) -> Result<Payment, ApiError> {
         let body = json!({
             "reference": reference,
             "amount_cents": amount_cents,
             "currency": currency,
+            "return_url": return_url,
         });
         let answer = async {
             self.http
