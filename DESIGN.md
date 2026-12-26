@@ -96,7 +96,13 @@ The profile is a table. Where a page needs a login, the form takes its place at 
 
 ### Cart and checkout (#54)
 
-Cart is a table: small drawing, name and variant, quantity, line total, "Remove". Below it goods, delivery, VAT included, total, and how much is missing to free delivery. Sold-out lines are marked in the table. A changed amount is a message with the old and the new total before the order can be placed again. Checkout is the address form and the same totals.
+Cart is a table: small drawing, name and variant, quantity, line total, "Remove". The quantity is a select of 1 to 10, the most a cart takes of one item. A change applies at once. Below the table come goods, delivery, total, VAT included, how much is missing to free delivery, and "Check out". An empty cart says so and links home.
+
+Checkout is the address form and the same totals, with the demo line above "Place order and pay". The country is a field of two letters. A guest gets the login form at the same address. A button that sent an order stays busy until the page is left.
+
+The shop learns that there is not enough of an item when the order is placed. The checkout then shows the cart's table under a message, with those lines marked "Not enough in stock"; the cart's page marks them too. The table stays until the next attempt is answered. A changed amount is a message with the old and the new total before the order can be placed again. When the shop cannot tell whether the order was written, the message says so. Every refusal takes the focus. The address typed is kept for the same customer across an ended session, and emptied for another.
+
+A login takes the guest's cart over. Items that did not fit are named in a message above the page the login leads to, until the cart's page is left.
 
 ### The provider's payment page (#55)
 

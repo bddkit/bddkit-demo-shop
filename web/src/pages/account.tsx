@@ -5,14 +5,15 @@
 import type { ComponentChildren, InputHTMLAttributes } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { email, ended, loggedIn, logins, note, refused, returnPath, type Field as Name } from "../account";
+import { dropped } from "../cart";
 import { shop, useLoad } from "../catalog";
 import { navigate, path, search, useSettled } from "../router";
 import type { ErrorCode, Result } from "../shop/client";
 import { Loading, Message, title } from "./parts";
 
-const DEMO = "A demo shop: nothing is shipped and no money moves.";
+export const DEMO = "A demo shop: nothing is shipped and no money moves.";
 
-function Heading({ children }: { children: string }) {
+export function Heading({ children }: { children: string }) {
   title(children);
   useSettled(true);
   // A form or a profile that takes the place of another keeps the reader.
@@ -25,7 +26,7 @@ function Heading({ children }: { children: string }) {
   return <h1>{children}</h1>;
 }
 
-function Field({ id, label, error, ...input }: { id: string; label: string; error?: ComponentChildren } & InputHTMLAttributes<HTMLInputElement>) {
+export function Field({ id, label, error, ...input }: { id: string; label: string; error?: ComponentChildren } & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <div>
       <label for={id}>{label}</label>
@@ -39,7 +40,7 @@ function Field({ id, label, error, ...input }: { id: string; label: string; erro
   );
 }
 
-const input = (form: HTMLFormElement, id: string) => form.elements.namedItem(id) as HTMLInputElement;
+export const input = (form: HTMLFormElement, id: string) => form.elements.namedItem(id) as HTMLInputElement;
 
 /** One request at a time from a form, and what came of the last one. */
 function useRequest() {
@@ -79,7 +80,7 @@ function useRequest() {
 }
 
 /** A submit that the browser does not send. */
-const stay = (send: (form: HTMLFormElement) => unknown) => (event: Event) => {
+export const stay = (send: (form: HTMLFormElement) => unknown) => (event: Event) => {
   event.preventDefault();
   void send(event.currentTarget as HTMLFormElement);
 };
@@ -162,7 +163,7 @@ export function Confirm({ query }: { query: string }) {
 /** What happened to the session, above the page it concerns. Always there, so that a screen reader hears it. */
 export function SessionNote() {
   const here = path.value + search.value;
-  const form = path.value === "/login" || path.value === "/account";
+  const form = path.value === "/login" || path.value === "/account" || (path.value === "/checkout" && loggedIn.value === false);
   const lost = ended.value;
   const at = path.value === "/login" ? returnPath(search.value) : here;
   return (
@@ -195,7 +196,11 @@ export function Login({ query, next = returnPath(query) }: { query: string; next
   }, [loggedIn.value]);
   const send = (form: HTMLFormElement) => {
     email.value = input(form, "email").value;
-    return run("Logging in…", form, () => shop.login(email.value, input(form, "password").value));
+    return run("Logging in…", form, async () => {
+      const result = await shop.login(email.value, input(form, "password").value);
+      if (result.ok) dropped.value = result.data.dropped.map((item) => item.name);
+      return result;
+    });
   };
   return (
     <div class="account">

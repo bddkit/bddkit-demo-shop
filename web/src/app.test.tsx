@@ -180,3 +180,27 @@ test("a login in another tab leaves the login form for where it leads", async ()
   page.close();
   history.replaceState(null, "", "/");
 });
+
+test("two presses of the order button send one order", async () => {
+  const key = await crypto.subtle.generateKey({ name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  await (await sessions()).set("session", { id: "s1", key, expiresAt: Date.now() + 60_000 });
+  const cart = { items: [{ sku: "A-S", slug: "amber-jacket", name: "Amber Jacket", price_cents: 100, quantity: 1, attributes: {} }], items_cents: 100, delivery_cents: 490, total_cents: 590, vat_cents: 102 };
+  const orders: string[] = [];
+  answer = (url) => (url.endsWith("/orders") ? (orders.push(url), new Promise(() => {})) : json(cart));
+  history.replaceState(null, "", "/checkout");
+  const page = await show("/checkout");
+  await page.has("5.90 EUR");
+  const form = page.root.querySelector<HTMLFormElement>("main form")!;
+  // The browser sends nothing while a required field is empty.
+  form.querySelectorAll("input").forEach((input) => (input.value = "LV"));
+  await act(() => {
+    form.requestSubmit();
+    form.requestSubmit();
+  });
+  await vi.waitFor(() => expect(orders).toHaveLength(1));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(orders).toHaveLength(1);
+  page.close();
+  await (await sessions()).remove("session");
+  history.replaceState(null, "", "/");
+});

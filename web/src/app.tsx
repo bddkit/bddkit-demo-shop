@@ -1,18 +1,14 @@
 import { useEffect } from "preact/hooks";
 import { loggedIn, watch } from "./account";
-import { count, refresh } from "./cart";
+import { count, forget, refresh } from "./cart";
 import { DEPARTMENTS, shop } from "./catalog";
 import { Account, Confirm, Login, Register, SessionNote } from "./pages/account";
+import { Cart, Checkout, DroppedNote } from "./pages/cart";
 import { Home } from "./pages/home";
 import { Listing } from "./pages/list";
 import { NotFound, SHOP, title } from "./pages/parts";
 import { ProductPage } from "./pages/product";
-import { navigate, path, search, useSettled } from "./router";
-
-function Cart() {
-  useSettled(true);
-  return <h1>Cart</h1>;
-}
+import { navigate, path, search } from "./router";
 
 /** The part of the path after `prefix`, when that is all there is left. */
 function under(prefix: string, address: string): string | undefined {
@@ -31,10 +27,8 @@ function Page({ at, query }: { at: string; query: string }) {
   // Each page sets its title once it knows its name.
   title(SHOP);
   if (at === "/") return <Home shop={SHOP} />;
-  if (at === "/cart") {
-    title("Cart");
-    return <Cart />;
-  }
+  if (at === "/cart") return <Cart />;
+  if (at === "/checkout") return <Checkout />;
   if (at === "/register") return <Register query={query} />;
   if (at === "/confirm") return <Confirm query={query} />;
   if (at === "/login") return <Login key={query} query={query} />;
@@ -48,7 +42,13 @@ function Page({ at, query }: { at: string; query: string }) {
 export function App() {
   useEffect(() => {
     // First: the cart's request may find that the session has ended.
-    const stops = [watch(), shop.onSessionChange(() => void refresh())];
+    const stops = [
+      watch(),
+      shop.onSessionChange(() => {
+        forget();
+        void refresh();
+      }),
+    ];
     void refresh();
     return () => stops.forEach((stop) => stop());
   }, []);
@@ -89,6 +89,7 @@ export function App() {
       </header>
       <main class="sheet">
         <SessionNote />
+        <DroppedNote />
         <Page at={path.value} query={search.value} />
       </main>
       <footer class="sheet">

@@ -168,6 +168,21 @@ td { font-variant-numeric: tabular-nums; }
 /* An address or a number has no place to break at. */
 .account td { overflow-wrap: anywhere; }
 
+/* The cart and the checkout. */
+.cart, .checkout { max-width: 46rem; }
+.checkout .account { max-width: 28rem; }
+.cart .message, .checkout .message, .totals { margin-bottom: 14px; }
+.lines thead th { font-size: 0.875rem; }
+.lines .item > div { display: flex; gap: 14px; }
+.lines .drawing { width: 5rem; flex: none; }
+.lines thead th:nth-child(3) { text-align: right; }
+.lines .item p { margin: 4px 0 0; }
+.lines select { width: 5rem; }
+.lines .price { text-align: right; }
+button.bad { border-color: var(--bad); color: var(--bad); }
+.button { display: flex; align-items: center; justify-content: center; min-height: 44px; background: var(--ink); color: var(--bg); font-weight: 700; text-decoration: none; }
+.totals td { text-align: right; }
+
 /* Only while the filters are open: closed ones must stay openable after a resize. */
 @media (min-width: 820px) {
   .filters[open] summary { display: none; }
@@ -181,5 +196,13 @@ td { font-variant-numeric: tabular-nums; }
   .grid:not(.lead) > :last-child:nth-child(odd) { grid-column: span 2; }
   .listing, .product { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .departments li { grid-template-columns: 1fr; gap: 4px; }
+  /* A line stacks: the drawing on the left, the rest under the name. */
+  .lines, .lines tbody, .lines tbody td { display: block; }
+  .lines thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .lines tbody tr { display: grid; grid-template-columns: 5rem auto 1fr; column-gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+  .lines tbody td { border: 0; padding: 4px 0; }
+  .lines .item { grid-column: 1 / -1; }
+  .lines .price { grid-column: 2 / -1; }
+  .lines tbody td:last-child { grid-column: 2 / -1; }
   [role="search"] { flex-basis: 100%; }
 }

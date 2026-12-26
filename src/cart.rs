@@ -36,12 +36,15 @@ pub struct Item {
     pub name: String,
     pub price_cents: i64,
     pub quantity: i32,
-    /// Of the variant.
+    /// Of the variant, and those of the product that its drawing needs.
     pub attributes: Value,
 }
 
 /// The columns of an `Item`, over `cart_items i`, its variant `v` and product `p`.
-pub const ITEM_COLUMNS: &str = "i.sku, p.slug, p.name, p.price_cents, i.quantity, v.attributes";
+pub const ITEM_COLUMNS: &str = "i.sku, p.slug, p.name, p.price_cents, i.quantity,
+    jsonb_strip_nulls(jsonb_build_object('author', p.attributes -> 'author',
+        'material', p.attributes -> 'material', 'screen_size', p.attributes -> 'screen_size'))
+    || v.attributes AS attributes";
 
 impl Item {
     pub fn read(row: &QueryResult) -> Result<Self, DbErr> {

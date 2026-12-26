@@ -189,7 +189,7 @@ The profiles make `down` remove the proxy, the browser and the recorder too; the
 
 ## API
 
-The API takes and returns JSON. An error has the form `{"error": {"code": "…", "message": "…"}}`; `out_of_stock` also lists the `skus` there is not enough of. An item of a cart or of an order has `sku`, the product `slug`, `name`, `price_cents`, `quantity` and the variant's `attributes`; an order keeps its own copy of them.
+The API takes and returns JSON. An error has the form `{"error": {"code": "…", "message": "…"}}`; `out_of_stock` also lists the `skus` there is not enough of. An item of a cart or of an order has `sku`, the product `slug`, `name`, `price_cents`, `quantity` and `attributes`: the variant's, and the product's `author`, `material` and `screen_size` where it has them; an order keeps its own copy of them.
 
 | Request | What it does |
 | --- | --- |
