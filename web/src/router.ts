@@ -23,11 +23,11 @@ function read(y: number) {
   });
 }
 
-/** Shows another address of the shop without a load. */
-export function navigate(url: string) {
+/** Shows another address of the shop without a load. With `replace`, Back skips the one left. */
+export function navigate(url: string, replace = false) {
   // The browser cannot restore a position in a page that is not drawn yet.
   history.replaceState({ y: scrollY }, "");
-  history.pushState(null, "", url);
+  history[replace ? "replaceState" : "pushState"](null, "", url);
   read(0);
 }
 

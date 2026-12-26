@@ -27,14 +27,16 @@ export async function refresh() {
 /** Says what came of it, in the shop's voice. */
 export async function add(sku: string): Promise<{ ok: boolean; message: string }> {
   const failed = { ok: false, message: "We could not reach your cart. Nothing was added; try again in a minute." };
+  const lost = { ok: false, message: "Your session has ended. Nothing was added." };
   const cart = await load();
-  if (!cart.ok) return failed;
+  if (!cart.ok) return cart.code === "unauthorized" ? lost : failed;
   const quantity = (cart.data.items.find((item) => item.sku === sku)?.quantity ?? 0) + 1;
   const result = await shop.request<Cart>("PUT", `cart/items/${encodeURIComponent(sku)}`, { quantity });
   if (result.ok) {
     counted(result.data);
     return { ok: true, message: `In your cart: ${quantity} of this item.` };
   }
+  if (result.code === "unauthorized") return lost;
   if (result.code === "invalid_quantity") return { ok: false, message: "A cart takes at most 10 of one item. Your cart is as it was." };
   if (result.code === "out_of_stock") return { ok: false, message: "We do not have that many. Your cart is as it was." };
   if (result.code === "cart_full") return { ok: false, message: "Your cart holds 50 different items already. Nothing was added." };

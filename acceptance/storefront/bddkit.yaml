@@ -1,11 +1,13 @@
 # The storefront in a browser. The stand is ../../compose.yaml with the `browser`
 # profile: the browser runs inside it and reaches the shop over HTTPS through the
 # proxy. bddkit reaches the browser and the shop's API from the host.
-paths: [.]
+# The onboarding scenario is the API suite's own file, here run by clicks.
+paths: [., ../shop/onboarding.feature]
 templates: [../steps/common/, ../steps/browser/]
 
 default_api: shop
 default_browser: desktop-light
+default_vault: root
 # A file that uses the four browsers holds four sessions until it ends: keep
 # four times this at or under SE_NODE_MAX_SESSIONS in ../../compose.yaml.
 concurrency: 2
@@ -14,6 +16,18 @@ resources:
   api:
     shop:
       base_url: http://127.0.0.1:8080
+    # Where the shop's letters end up; its REST API reads them.
+    mailpit:
+      base_url: http://127.0.0.1:8025
+  # To check what the shop stored of a form.
+  db:
+    shop:
+      dsn: postgres://shop:shop@127.0.0.1:5432/shop
+  vault:
+    root:
+      address: http://127.0.0.1:8200
+      method: token
+      token: dev-only-token
   # One browser for each width and theme: the theme is a switch of the browser,
   # and a window cannot be as narrow as a phone, so the phone is emulated. The
   # stand's CA is not in the browser's list, so any certificate is taken. The

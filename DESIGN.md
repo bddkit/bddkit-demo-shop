@@ -90,7 +90,9 @@ One SVG drawing per kind of product, 20 in all: projector, tablet, monitor, lapt
 
 ### Account pages (#53)
 
-One column, at most 28rem, under the masthead. Registration, code from the letter (with "Send a new code"), login, profile with the customer number, logout. Every refusal has its own message. An ended session is a message above the login form that names the page the customer returns to.
+One column, at most 28rem, under the masthead. Registration, code from the letter (with "Send a new code"), login, profile with the customer number, logout. Headings: "Create an account", "Check your letters", "Log in", "Your account". Every refusal has its own message: under the field it is about, else above the button, with the next step as a link. After the code the login form opens with the address filled in.
+
+The profile is a table. Where a page needs a login, the form takes its place at the same address. An ended session is a message that names the page the customer returns to: above the login form, or above any other page, which stays, with a link to the form. A login, in this tab or another, leaves the form for the address in `next`, on this shop only, else for the profile. A logout says so above the form, in every tab. These session messages are one paragraph without a heading.
 
 ### Cart and checkout (#54)
 
