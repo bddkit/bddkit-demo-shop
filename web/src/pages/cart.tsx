@@ -33,7 +33,7 @@ function Unread({ error, retry }: { error?: Failure; retry: () => void }) {
 }
 
 /** What names a line besides the product: the size and the colour that were chosen. */
-const variant = ({ attributes: { size, color } }: Line) => [size, color].filter(Boolean);
+export const variant = ({ attributes: { size, color } }: Line) => [size, color].filter(Boolean);
 
 function Lines({ items }: { items: Line[] }) {
   const [busy, setBusy] = useState<string>();
@@ -115,24 +115,30 @@ function Lines({ items }: { items: Line[] }) {
   );
 }
 
+export function Amounts({ held }: { held: Pick<Held, "items_cents" | "delivery_cents" | "total_cents" | "vat_cents"> }) {
+  return (
+    <table class="totals">
+      <tbody>
+        {[
+          ["Goods", price(held.items_cents)],
+          ["Delivery", held.delivery_cents ? price(held.delivery_cents) : "Free"],
+          ["Total", price(held.total_cents)],
+          ["VAT included", price(held.vat_cents)],
+        ].map(([name, value]) => (
+          <tr key={name}>
+            <th scope="row">{name}</th>
+            <td>{value}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function Totals({ held }: { held: Held }) {
   return (
     <>
-      <table class="totals">
-        <tbody>
-          {[
-            ["Goods", price(held.items_cents)],
-            ["Delivery", held.delivery_cents ? price(held.delivery_cents) : "Free"],
-            ["Total", price(held.total_cents)],
-            ["VAT included", price(held.vat_cents)],
-          ].map(([name, value]) => (
-            <tr key={name}>
-              <th scope="row">{name}</th>
-              <td>{value}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <Amounts held={held} />
       <p>{held.delivery_cents ? `Add ${price(FREE_FROM_CENTS - held.items_cents)} more for free delivery.` : "Delivery is free."}</p>
     </>
   );

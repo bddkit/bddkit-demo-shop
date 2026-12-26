@@ -162,6 +162,9 @@ export function createShop(origin: string = location.origin) {
   return {
     request,
 
+    /** The time as the shop has it, from its answers. */
+    now: () => Date.now() + ahead,
+
     async register({ password, ...form }: Form): Promise<Result<{ id: string }>> {
       return request("POST", "customers", { ...form, ...(await srp.register(form.email, password)) });
     },
