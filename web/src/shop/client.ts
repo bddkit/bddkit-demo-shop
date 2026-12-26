@@ -5,7 +5,7 @@ import { sign } from "./hawk";
 import * as srp from "./srp";
 import { get, remove, set } from "./store";
 
-/** The codes of the shop's errors, and two of this client. */
+/** The codes of the shop's errors, and three of this client. */
 export type ErrorCode =
   | "attempts_exceeded"
   | "cart_changed"
@@ -22,6 +22,8 @@ export type ErrorCode =
   | "invalid_quantity"
   | "invalid_request"
   | "method_not_allowed"
+  /** The browser does not let the page keep the session. */
+  | "no_storage"
   | "not_found"
   | "order_not_found"
   | "order_not_open"
@@ -38,6 +40,8 @@ export type ErrorCode =
 
 export type Failure = { ok: false; status: number; code: ErrorCode; message: string; skus?: string[] };
 export type Result<T = unknown> = { ok: true; status: number; data: T } | Failure;
+/** Why the session is not what it was: `ended` is one that stopped by itself. */
+export type SessionChange = "in" | "out" | "ended";
 export type Method = "GET" | "POST" | "PUT" | "DELETE";
 export type Form = { email: string; name: string; phone: string; password: string };
 
@@ -45,6 +49,11 @@ type Session = { id: string; key: CryptoKey; /** By the browser's clock. */ expi
 
 /** A signature this far from the shop's time is worth signing again: the shop refuses at 60 seconds. */
 const SKEW_MS = 30_000;
+
+// A browser may refuse IndexedDB, in some private windows or by a setting. What
+// cannot be read is not there, and the shop is read as a guest.
+const kept = <T>(name: string) => get<T>(name).catch(() => undefined);
+const forget = (name: string, only: string) => remove(name, only).catch(() => false);
 
 const failure = (status: number, code: ErrorCode, message: string): Failure => ({ ok: false, status, code, message });
 
@@ -67,21 +76,21 @@ async function read<T>(response: Response): Promise<Result<T>> {
 export function createShop(origin: string = location.origin) {
   /** How far the shop's clock is ahead, from the `Date` of its answers. */
   let ahead = 0;
-  const listeners = new Set<() => void>();
+  const listeners = new Set<(change: SessionChange) => void>();
   const tabs = new BroadcastChannel("shop-session");
-  const tell = () => listeners.forEach((listener) => listener());
-  tabs.onmessage = tell;
-  const changed = () => {
-    tell();
-    tabs.postMessage(null);
+  const tell = (change: SessionChange) => listeners.forEach((listener) => listener(change));
+  tabs.onmessage = (message) => tell(message.data);
+  const changed = (change: SessionChange) => {
+    tell(change);
+    tabs.postMessage(change);
   };
 
   async function end(id: string) {
-    if (await remove("session", id)) changed();
+    if (await forget("session", id)) changed("ended");
   }
 
   async function current(): Promise<Session | undefined> {
-    const session = await get<Session>("session");
+    const session = await kept<Session>("session");
     if (session && session.expiresAt <= Date.now()) {
       await end(session.id);
       return undefined;
@@ -108,7 +117,7 @@ export function createShop(origin: string = location.origin) {
         const nonce = crypto.randomUUID();
         headers.authorization = await sign(session.key, session.id, { method, url, body, ts, nonce });
       } else {
-        const token = await get<string>("guest");
+        const token = await kept<string>("guest");
         if (token) headers["x-cart-token"] = token;
       }
       let response: Response;
@@ -128,12 +137,12 @@ export function createShop(origin: string = location.origin) {
         await end(session.id);
       }
       const token = response.headers.get("x-cart-token");
-      if (token) await set("guest", token);
+      if (token) await set("guest", token).catch(() => {});
       // The guest's cart is gone: merged, or not found. Only that one: another
       // tab may have a new one by now.
       const merge = path === "cart/merge";
       const spent = merge ? (data as { token: string }).token : headers["x-cart-token"];
-      if (spent && (result.ok ? merge : result.code === "cart_not_found")) await remove("guest", spent);
+      if (spent && (result.ok ? merge : result.code === "cart_not_found")) await forget("guest", spent);
       return result;
     }
   }
@@ -166,26 +175,32 @@ export function createShop(origin: string = location.origin) {
       const key = await proof.confirm(finish.data?.m2 ?? "");
       if (!key) return wrong;
       const { session_id: id, expires_at } = finish.data;
-      await set("session", { id, key, expiresAt: Date.parse(expires_at) - ahead } satisfies Session);
-      changed();
+      try {
+        await set("session", { id, key, expiresAt: Date.parse(expires_at) - ahead } satisfies Session);
+      } catch {
+        return failure(0, "no_storage", "the browser does not keep the session");
+      }
+      changed("in");
       return { ...finish, data: { expires_at } };
     },
 
     /** Forgets the session here at once, then tells the shop, whose answer may never come. */
     async logout(): Promise<Result<undefined>> {
       const session = await current();
+      if (session) await forget("session", session.id);
+      // Told whatever was stored: the pages that show a customer must stop.
+      changed("out");
       if (!session) return { ok: true, status: 204, data: undefined };
-      await end(session.id);
       return send<undefined>(session, "DELETE", "sessions/current");
     },
 
     loggedIn: async () => (await current()) !== undefined,
 
     /** Whether there is a cart to ask for: a customer's, or a guest's token. */
-    hasCart: async () => (await current()) !== undefined || (await get<string>("guest")) !== undefined,
+    hasCart: async () => (await current()) !== undefined || (await kept<string>("guest")) !== undefined,
 
     /** Called after a login or a logout, in this tab or another. */
-    onSessionChange(listener: () => void) {
+    onSessionChange(listener: (change: SessionChange) => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },

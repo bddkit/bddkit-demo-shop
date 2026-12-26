@@ -6,10 +6,19 @@ import { hmac, randomWill } from "./testing";
 
 // IndexedDB as a map: what the tabs of one browser share.
 const stored = vi.hoisted(() => new Map<string, unknown>());
+/** A browser may refuse IndexedDB: every call of the store then rejects. */
+const refused = vi.hoisted(() => ({ read: false, write: false }));
 vi.mock("./store", () => ({
-  get: async (name: string) => stored.get(name),
-  set: async (name: string, value: unknown) => void stored.set(name, value),
+  get: async (name: string) => {
+    if (refused.read) throw new Error("refused");
+    return stored.get(name);
+  },
+  set: async (name: string, value: unknown) => {
+    if (refused.write) throw new Error("refused");
+    stored.set(name, value);
+  },
   remove: async (name: string, only?: string) => {
+    if (refused.write) throw new Error("refused");
     const value = stored.get(name) as { id?: string } | string | undefined;
     if (value === undefined || (only !== undefined && (typeof value === "string" ? value : value.id) !== only))
       return false;
@@ -44,6 +53,7 @@ function shop(request: Sent): Answer {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   stored.clear();
+  refused.read = refused.write = false;
   sent = [];
   answer = shop;
   ahead = 0;
@@ -223,7 +233,7 @@ test("a late refusal of an old token keeps the new one", async () => {
 test("logging out forgets the session before the shop answers", async () => {
   const one = await loggedIn();
   const other = createShop(ORIGIN);
-  const told = new Promise<void>((resolve) => other.onSessionChange(resolve));
+  const told = new Promise<void>((resolve) => other.onSessionChange(() => resolve()));
   answer = () => "never";
   void one.logout();
   await told;
@@ -280,7 +290,7 @@ test("a token of a cart that is gone is forgotten", async () => {
 test("logging out in one tab logs out the others", async () => {
   const one = await loggedIn();
   const other = createShop(ORIGIN);
-  const told = new Promise<void>((resolve) => other.onSessionChange(resolve));
+  const told = new Promise<void>((resolve) => other.onSessionChange(() => resolve()));
   expect(await other.loggedIn()).toBe(true);
   await one.logout();
   expect(sent[0]).toMatchObject({ method: "DELETE", path: "/api/v1/sessions/current" });
@@ -296,4 +306,47 @@ test("logging out forgets the session even if the shop does not answer", async (
   answer = () => new TypeError("fetch failed");
   expect(await tab.logout()).toMatchObject({ ok: false, code: "unreachable" });
   expect(session()).toBeUndefined();
+});
+
+test("a browser that keeps nothing still reads the shop, as a guest", async () => {
+  refused.read = refused.write = true;
+  const tab = createShop(ORIGIN);
+  answer = () => ({ body: { items: [] }, headers: { "x-cart-token": "t" } });
+  expect(await tab.request("GET", "products")).toMatchObject({ ok: true });
+  expect(await tab.loggedIn()).toBe(false);
+  expect(await tab.hasCart()).toBe(false);
+  expect(await tab.logout()).toMatchObject({ ok: true });
+});
+
+test("a login that cannot be kept is not a login", async () => {
+  refused.write = true;
+  const tab = createShop(ORIGIN);
+  const changes: string[] = [];
+  tab.onSessionChange((change) => changes.push(change));
+  randomWill(v.a);
+  expect(await tab.login(v.email, v.password)).toMatchObject({ ok: false, code: "no_storage" });
+  expect(changes).toEqual([]);
+});
+
+test("a listener hears whether the customer logged in, logged out or lost the session", async () => {
+  const tab = createShop(ORIGIN);
+  const changes: string[] = [];
+  tab.onSessionChange((change) => changes.push(change));
+  await loggedIn(tab);
+  await tab.logout();
+  await loggedIn(tab);
+  answer = () => refusal(401, "unauthorized");
+  await tab.request("GET", "me");
+  await loggedIn((answer = shop, tab));
+  vi.setSystemTime(NOW + 3_600_000);
+  expect(await tab.loggedIn()).toBe(false);
+  expect(changes).toEqual(["in", "out", "in", "ended", "in", "ended"]);
+});
+
+test("a logout is told also when nothing was stored", async () => {
+  const tab = createShop(ORIGIN);
+  const changes: string[] = [];
+  tab.onSessionChange((change) => changes.push(change));
+  expect(await tab.logout()).toMatchObject({ ok: true });
+  expect(changes).toEqual(["out"]);
 });

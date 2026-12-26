@@ -1,6 +1,8 @@
 import { useEffect } from "preact/hooks";
+import { loggedIn, watch } from "./account";
 import { count, refresh } from "./cart";
 import { DEPARTMENTS, shop } from "./catalog";
+import { Account, Confirm, Login, Register, SessionNote } from "./pages/account";
 import { Home } from "./pages/home";
 import { Listing } from "./pages/list";
 import { NotFound, SHOP, title } from "./pages/parts";
@@ -33,6 +35,10 @@ function Page({ at, query }: { at: string; query: string }) {
     title("Cart");
     return <Cart />;
   }
+  if (at === "/register") return <Register query={query} />;
+  if (at === "/confirm") return <Confirm query={query} />;
+  if (at === "/login") return <Login key={query} query={query} />;
+  if (at === "/account") return <Account />;
   if (at === "/search") return <Listing key={at} query={query} />;
   if (category) return <Listing key={at} category={category} query={query} />;
   if (product) return <ProductPage key={at} slug={product} query={query} />;
@@ -41,8 +47,10 @@ function Page({ at, query }: { at: string; query: string }) {
 
 export function App() {
   useEffect(() => {
+    // First: the cart's request may find that the session has ended.
+    const stops = [watch(), shop.onSessionChange(() => void refresh())];
     void refresh();
-    return shop.onSessionChange(() => void refresh());
+    return () => stops.forEach((stop) => stop());
   }, []);
   const find = (event: Event) => {
     event.preventDefault();
@@ -56,7 +64,11 @@ export function App() {
           <a class="name" href="/">
             {SHOP}
           </a>
-          <a href="/cart">{count.value ? `Cart (${count})` : "Cart"}</a>
+          <div>
+            {/* Neither until the session is known. */}
+            {loggedIn.value !== undefined && <a href={loggedIn.value ? "/account" : "/login"}>{loggedIn.value ? "Your account" : "Log in"}</a>}
+            <a href="/cart">{count.value ? `Cart (${count})` : "Cart"}</a>
+          </div>
         </div>
         <div class="index">
           <nav aria-label="Departments">
@@ -76,6 +88,7 @@ export function App() {
         </div>
       </header>
       <main class="sheet">
+        <SessionNote />
         <Page at={path.value} query={search.value} />
       </main>
       <footer class="sheet">

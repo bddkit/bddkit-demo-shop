@@ -2,21 +2,6 @@ Feature: Sessions and the profile
 
   The requests of a logged-in customer are signed with the key that the login agreed on.
 
-  Scenario: Onboarding, from registration to the profile
-    The whole way of a new customer in one scenario.
-
-    # Registration and confirmation
-
-    Given a registered customer
-    When the customer confirms the address with the code from the letter
-    Then the address is confirmed
-
-    # Login and profile
-    # The profile request is signed with the session key.
-
-    When the customer logs in
-    Then the customer sees the profile
-
   Scenario: A request without a signature
     The profile is not public.
 

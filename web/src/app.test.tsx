@@ -153,3 +153,30 @@ test("a plate that names a sold-out variant says so, and its page opens on it", 
   expect(page.root.querySelector<HTMLButtonElement>("main .product button")!.disabled).toBe(true);
   page.close();
 });
+
+const sessions = () => import("./shop/store");
+
+test("a session that ran out is said on a public page, which stays", async () => {
+  history.replaceState(null, "", "/product/amber-jacket");
+  answer = () => json(garment);
+  await (await sessions()).set("session", { id: "s1", expiresAt: 0 });
+  const page = await show("/product/amber-jacket");
+  await page.has("Your session has ended. Log in again to return to");
+  await page.has("No. A-S");
+  expect(location.pathname).toBe("/product/amber-jacket");
+  expect([...page.root.querySelectorAll("main a")].map((a) => a.getAttribute("href"))).toContain("/login?next=%2Fproduct%2Famber-jacket");
+  page.close();
+  history.replaceState(null, "", "/");
+});
+
+test("a login in another tab leaves the login form for where it leads", async () => {
+  history.replaceState(null, "", "/login?next=%2Fcart");
+  const page = await show("/login?next=%2Fcart");
+  await page.has("New here?");
+  const other = new BroadcastChannel("shop-session");
+  other.postMessage("in");
+  await vi.waitFor(() => expect(location.pathname).toBe("/cart"));
+  other.close();
+  page.close();
+  history.replaceState(null, "", "/");
+});
