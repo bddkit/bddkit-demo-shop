@@ -472,7 +472,8 @@ async fn an_order_keeps_its_items_when_the_product_leaves_the_seed() {
     let name = format!("T-{}", Uuid::now_v7().simple());
     execute(&format!(
         "INSERT INTO products (slug, category, name, description, price_cents, currency, attributes)
-         VALUES ('{name}', 'clothing', 'Gone Shirt', '', 100, 'EUR', '{{}}')"
+         VALUES ('{name}', 'clothing', 'Gone Shirt', '', 100, 'EUR',
+                 '{{\"material\": \"wool\", \"brand\": \"Korvane\"}}')"
     ))
     .await;
     execute(&format!(
@@ -492,6 +493,6 @@ async fn an_order_keeps_its_items_when_the_product_leaves_the_seed() {
     assert_eq!(
         answer["items"],
         json!([{"sku": name, "slug": name, "name": "Gone Shirt", "price_cents": 100,
-                "quantity": 1, "attributes": {"size": "M"}}])
+                "quantity": 1, "attributes": {"material": "wool", "size": "M"}}])
     );
 }

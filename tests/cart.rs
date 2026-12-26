@@ -244,3 +244,27 @@ async fn what_the_cart_refuses() {
     let (status, _, _) = put(shop, Some("nothing"), "BK-035", 1).await;
     assert_eq!(status, 404);
 }
+
+#[tokio::test]
+async fn an_item_says_what_its_drawing_needs() {
+    let shop = logged_in(&stand_config().await).await.2.shop;
+    // An author, a material and a screen size; the other attributes of a
+    // product are not the cart's.
+    let token = guest_cart(&shop, &[("BK-035", 1), ("EL-002", 1), ("HM-005", 1)]).await;
+    let (status, _, cart) = guest(&shop, reqwest::Method::GET, "cart", Some(&token), "").await;
+    assert_eq!(status, 200, "{cart}");
+    let attributes: Vec<&Value> = cart["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| &item["attributes"])
+        .collect();
+    assert_eq!(
+        attributes,
+        [
+            &json!({"author": "Celia Marrow"}),
+            &json!({"screen_size": 11}),
+            &json!({"material": "glass"}),
+        ]
+    );
+}
