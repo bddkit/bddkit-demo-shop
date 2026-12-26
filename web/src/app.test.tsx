@@ -1,8 +1,16 @@
+import "fake-indexeddb/auto";
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { App } from "./app";
-import { path } from "./router";
+import { path, search } from "./router";
+
+// The shop that never answers, unless a test says what it answers.
+let answer: (url: string) => Promise<Response>;
+vi.stubGlobal("fetch", (url: URL) => answer(String(url)));
+beforeEach(() => {
+  answer = () => new Promise(() => {});
+});
 
 test.each([
   ["/", "bddkit demo shop", "bddkit demo shop"],
@@ -18,4 +26,130 @@ test.each([
   expect(root.querySelector("main h1")?.textContent).toBe(heading);
   expect(document.title).toBe(title);
   render(null, root);
+});
+
+const json = (data: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(data), { status }));
+const refusal = (status: number, code: string) => json({ error: { code, message: code } }, status);
+
+const garment = {
+  slug: "amber-jacket",
+  category: "clothing",
+  name: "Amber Jacket",
+  description: "A jacket.",
+  price_cents: 189900,
+  attributes: { brand: "Osterly" },
+  variants: [
+    { sku: "A-L", attributes: { size: "L", color: "black" }, stock: 0 },
+    { sku: "A-S", attributes: { size: "S", color: "blue" }, stock: 1 },
+    { sku: "A-XL", attributes: { size: "XL", color: "black" }, stock: 1 },
+  ],
+};
+
+async function show(address: string) {
+  const root = document.createElement("div");
+  document.body.append(root);
+  const [at, query = ""] = address.split("?");
+  await act(() => {
+    path.value = at;
+    search.value = query && `?${query}`;
+    render(<App />, root);
+  });
+  return {
+    root,
+    has: (text: string) => vi.waitFor(() => expect(root.querySelector("main")!.textContent).toContain(text)),
+    close: () => {
+      render(null, root);
+      root.remove();
+    },
+  };
+}
+
+test("a page that waits says that it is loading", async () => {
+  const page = await show("/category/clothing");
+  expect(page.root.querySelector('[aria-busy="true"] [role="status"]')?.textContent).toBe("Loading");
+  page.close();
+});
+
+test.each([
+  ["no answer", () => Promise.reject(new TypeError("offline"))],
+  ["a shop without its database", () => refusal(503, "unavailable")],
+])("%s is said to be an unreachable catalog, and can be asked again", async (_name, down) => {
+  answer = down;
+  const page = await show("/product/amber-jacket");
+  await page.has("We could not reach our catalog");
+  answer = () => json(garment);
+  await act(() => page.root.querySelector<HTMLButtonElement>("main button")!.click());
+  await page.has("1,899.00 EUR");
+  page.close();
+});
+
+test("an unknown product is said to be unknown", async () => {
+  answer = () => refusal(404, "not_found");
+  const page = await show("/product/nothing");
+  await page.has("No such product");
+  page.close();
+});
+
+test("a filter the shop cannot read finds nothing, with a way out", async () => {
+  answer = (url) => (url.endsWith("/categories") ? json({ items: [{ slug: "clothing", name: "Clothing", filters: [] }] }) : refusal(422, "invalid_filter"));
+  const page = await show("/category/clothing?page=x");
+  await page.has("Nothing found");
+  expect(page.root.querySelector("main .message a")?.getAttribute("href")).toBe("/category/clothing");
+  page.close();
+});
+
+test("only what the shop knows is asked for", async () => {
+  const asked: string[] = [];
+  answer = (url) => (asked.push(url), new Promise(() => {}));
+  const page = await show("/search?q=a&utm_source=letter&price_max=");
+  await vi.waitFor(() => expect(asked.filter((url) => url.includes("products"))).toEqual([expect.stringMatching(/products\?q=a&per_page=18$/)]));
+  page.close();
+});
+
+test("a sold-out size cannot be chosen, and the other choice follows where it must", async () => {
+  answer = () => json(garment);
+  const page = await show("/product/amber-jacket");
+  await page.has("No. A-S, shown in blue");
+  const radio = (value: string) => page.root.querySelector<HTMLInputElement>(`input[value="${value}"]`)!;
+  expect([radio("L").disabled, radio("S").checked, radio("XL").disabled]).toEqual([true, true, false]);
+  expect([...page.root.querySelectorAll('input[name="size"]')].map((input) => (input as HTMLInputElement).value)).toEqual(["S", "L", "XL"]);
+  await act(() => radio("XL").click());
+  await page.has("No. A-XL, shown in black");
+  await act(() => radio("blue").click());
+  await page.has("No. A-S, shown in blue");
+  page.close();
+});
+
+test("a list draws and names the variant that the filters ask for", async () => {
+  answer = (url) => (url.endsWith("/categories") ? json({ items: [{ slug: "clothing", name: "Clothing", filters: [] }] }) : json({ items: [garment], total: 1, page: 1, per_page: 18 }));
+  const page = await show("/category/clothing?attr.color=black");
+  await page.has("No. A-XL");
+  expect(page.root.querySelector("main .plate a")?.getAttribute("href")).toBe("/product/amber-jacket?sku=A-XL");
+  expect(page.root.querySelector("main svg")?.getAttribute("aria-label")).toContain("black");
+  page.close();
+});
+
+test("a late answer to an earlier address does not take the list away", async () => {
+  const late: ((response: Response) => void)[] = [];
+  answer = (url) => (url.includes("sort=price") ? new Promise((resolve) => late.push(resolve)) : json({ items: [garment], total: 1, page: 1, per_page: 18 }));
+  const page = await show("/search?sort=price");
+  await vi.waitFor(() => expect(late).toHaveLength(1));
+  await act(() => void (search.value = ""));
+  await page.has("Amber Jacket");
+  await act(() => late[0]!(new Response(JSON.stringify({ items: [], total: 0, page: 1, per_page: 18 }))));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(page.root.querySelector("main")!.textContent).toContain("Amber Jacket");
+  page.close();
+});
+
+test("a plate that names a sold-out variant says so, and its page opens on it", async () => {
+  answer = (url) => (url.includes("products/") ? json(garment) : json({ items: [garment], total: 1, page: 1, per_page: 18 }));
+  const list = await show("/search?q=A-L");
+  await list.has("No. A-L");
+  expect(list.root.querySelector("main .plate")!.textContent).toContain("Sold out");
+  list.close();
+  const page = await show("/product/amber-jacket?sku=A-L");
+  await page.has("No. A-L, shown in black");
+  expect(page.root.querySelector<HTMLButtonElement>("main .product button")!.disabled).toBe(true);
+  page.close();
 });

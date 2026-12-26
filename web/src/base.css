@@ -1,6 +1,171 @@
-/* The browser's own colours, light or dark. The background is named so that a
-   contrast check sees the one that is drawn. */
+/* The rules are in DESIGN.md: one ink on one paper, square corners, no shadows. */
+@font-face {
+  font-family: Besley;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("./fonts/besley.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Libre Franklin";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./fonts/libre-franklin.woff2") format("woff2");
+}
+
 :root {
   color-scheme: light dark;
-  background: Canvas;
+  --bg: #f4f7fb;
+  --ink: #14256b;
+  --mute: #44538f;
+  --rule: #14256b;
+  --bad: #b3261e;
+  --good: #1d6b3a;
+  /* Named, so that a contrast check sees the background that is drawn. */
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 1rem/1.5 "Libre Franklin", system-ui, sans-serif;
+  overflow-wrap: break-word;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0c1233;
+    --ink: #e4e9ff;
+    --mute: #b0bae6;
+    --rule: #8c9be0;
+    --bad: #ff9d94;
+    --good: #8fdcab;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, h3, p, ul, figure { margin: 0 0 14px; }
+ul { padding: 0; list-style: none; }
+p { max-width: 65ch; }
+a { color: inherit; }
+h1, h2, h3, .name, figcaption, caption { font-family: Besley, serif; }
+h1, .title, .name { font-weight: 800; line-height: 1.15; }
+h1, .title { font-size: clamp(1.75rem, 3.4vw, 2.75rem); }
+h2 { font-size: 1.5rem; }
+.grid :is(h2, h3) { font-size: 1.1875rem; margin: 8px 0 4px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+h1[tabindex="-1"]:focus { outline: none; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.sheet { max-width: 1240px; margin: 0 auto; padding: 14px 28px; }
+
+header { border-bottom: 5px double var(--rule); }
+footer { border-top: 5px double var(--rule); margin-top: 28px; font-size: 0.875rem; color: var(--mute); }
+.masthead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 14px; }
+.name { font-size: clamp(1.75rem, 4.5vw, 3.5rem); text-decoration: none; }
+.index { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 14px; margin-top: 8px; }
+.index nav { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.index nav a { padding: 10px 0; text-decoration: none; border-bottom: 3px solid transparent; }
+.index nav a[aria-current] { border-bottom-color: var(--ink); }
+.masthead > a:last-child, .departments a, .sort a, .pages a, .message a { display: inline-block; min-height: 24px; }
+[role="search"] { display: flex; align-items: end; gap: 8px; flex: 0 1 26rem; }
+[role="search"] label { flex: 1; }
+
+label { display: block; font-size: 0.875rem; }
+input:not([type="radio"]), select {
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 1rem "Libre Franklin", system-ui, sans-serif;
+}
+button {
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--bg);
+  font: 700 1rem "Libre Franklin", system-ui, sans-serif;
+  cursor: pointer;
+}
+button.secondary { background: var(--bg); color: var(--ink); }
+button:disabled { opacity: 0.6; cursor: default; }
+
+.message { border: 2px solid var(--rule); padding: 22px; }
+.message.bad { border-color: var(--bad); }
+.message p:last-child { margin: 0; }
+.sold-out { color: var(--bad); font-weight: 700; margin: 4px 0; }
+.price { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.price.large { font-size: 2rem; }
+
+/* Shared borders: the rule shows through the gaps. */
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--rule); background: var(--rule); }
+.plate { position: relative; display: flex; flex-direction: column; padding: 14px; background: var(--bg); }
+.plate:hover::after, .plate:focus-within::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--ink); pointer-events: none; }
+.plate .drawing { max-width: 16rem; margin: 0 auto; }
+/* The whole plate is the link; its text stays the product's name. */
+.plate a { text-decoration: none; }
+.plate a::before { content: ""; position: absolute; inset: 0; }
+.plate a:focus-visible { outline: none; }
+.plate:has(a:focus-visible) { outline: 3px solid var(--ink); outline-offset: -3px; }
+.line { color: var(--mute); font-size: 0.875rem; margin: 0 0 8px; }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 8px; margin: auto 0 0; padding-top: 8px; border-top: 1px dotted var(--rule); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.foot .price { font-size: 1rem; }
+.plate.empty { min-height: 20rem; }
+.lead > :first-child { grid-row: span 2; }
+.lead > :first-child .drawing { flex: 1; max-width: 24rem; margin: 0 auto; }
+/* The last row is filled. A lead plate of two rows takes care of its own grid. */
+.grid:not(.lead) > :last-child:nth-child(3n + 1) { grid-column: span 3; }
+.grid:not(.lead) > :last-child:nth-child(3n + 2) { grid-column: span 2; }
+
+.departments { border-top: 1px solid var(--rule); }
+.departments li { display: grid; grid-template-columns: 12rem 1fr; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.departments a { font: 800 1.1875rem Besley, serif; }
+
+.listing { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 28px; align-items: start; }
+.filters { border-top: 1px solid var(--rule); }
+.filters summary { min-height: 44px; padding: 10px 0; font-weight: 700; }
+.filters form { display: grid; gap: 14px; padding: 14px 0; }
+.sort { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.sort a[aria-current] { font-weight: 700; text-decoration: none; border-bottom: 3px solid var(--ink); }
+.pages { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; margin-top: 22px; }
+
+.product { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 28px; align-items: start; }
+.product figure { border: 1px solid var(--rule); padding: 22px; }
+.product .drawing { max-width: 34rem; margin: 0 auto; }
+figcaption { font-style: italic; font-size: 0.875rem; margin-top: 14px; }
+.choice { border: 0; margin: 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; }
+.choice legend { font-size: 0.875rem; padding: 0; margin-bottom: 4px; }
+.choice label { position: relative; font-size: 1rem; }
+.choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.choice span { display: flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid var(--rule); margin: 0 -1px -1px 0; }
+.choice input:checked + span { background: var(--ink); color: var(--bg); }
+.choice input:disabled { cursor: default; }
+.choice input:disabled + span { text-decoration: line-through; color: var(--mute); }
+.choice input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; position: relative; }
+.product button { width: 100%; }
+.note { margin: 8px 0; min-height: 1.5rem; }
+.note.bad { color: var(--bad); }
+table { width: 100%; border-collapse: collapse; border-top: 1px solid var(--rule); }
+caption { text-align: left; font-weight: 800; font-size: 1.1875rem; margin-bottom: 8px; }
+th, td { text-align: left; padding: 8px 8px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 400; color: var(--mute); }
+td { font-variant-numeric: tabular-nums; }
+
+/* Only while the filters are open: closed ones must stay openable after a resize. */
+@media (min-width: 820px) {
+  .filters[open] summary { display: none; }
+}
+
+@media (max-width: 819px) {
+  .sheet { padding: 14px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plate { padding: 8px; }
+  .grid:not(.lead) > :last-child:nth-child(n) { grid-column: auto; }
+  .grid:not(.lead) > :last-child:nth-child(odd) { grid-column: span 2; }
+  .listing, .product { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .departments li { grid-template-columns: 1fr; gap: 4px; }
+  [role="search"] { flex-basis: 100%; }
 }
