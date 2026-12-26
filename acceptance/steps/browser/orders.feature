@@ -14,9 +14,10 @@ Feature: Order steps
   Scenario: the order is placed
     Waits for the provider's page, whose reference is the order number.
 
+    # The page before has a "main" too, which goes stale while it is read: wait for an element of the provider's page only.
     # A failed poll takes a screenshot, which hangs for 10 seconds while the browser changes sites.
     Given I expect the next assertion to pass within "30" seconds
-    Then the "main" element should contain "Order reference"
+    Then the "main p.mute" element should contain "Order reference"
     When I read the "main p.mute" element text as "reference"
     And extract "^Order reference (.+)$" from variable "reference" as "order_id"
 
@@ -41,7 +42,7 @@ Feature: Order steps
     When I follow "Pay"
     # A failed poll takes a screenshot, which hangs for 10 seconds while the browser changes sites.
     Then I expect the next assertion to pass within "30" seconds
-    And the "main" element should contain "Order reference"
+    And the "main p.mute" element should contain "Order reference"
     Given the customer pays with the card "<<card>>"
 
   @imports(order_id)
