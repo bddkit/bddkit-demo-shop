@@ -363,4 +363,47 @@ mod tests {
             assert_eq!(hex_bytes(bad, 4), None, "{bad}");
         }
     }
+
+    /// The vectors the page's tests use. This holds them to what the shop
+    /// computes.
+    #[test]
+    fn the_pages_vectors_are_the_shops() {
+        let file = include_str!("../web/src/shop/srp-vectors.json");
+        let vectors: Vec<serde_json::Value> = serde_json::from_str(file).unwrap();
+        let mut short = Vec::new();
+        for v in &vectors {
+            let text = |name: &str| v[name].as_str().unwrap();
+            let bytes = |name: &str| hex_bytes(text(name), 1024).unwrap();
+            let identity = text("email").to_lowercase();
+            let (salt, b) = (bytes("salt"), bytes("b"));
+            let (a_pub, m1) = (bytes("A"), bytes("M1"));
+            let verifier = client::verifier(&identity, text("password"), &salt).to_bytes_be();
+            assert_eq!(verifier, bytes("v"));
+            let b_pub = server_public(&b, &verifier);
+            assert_eq!(b_pub, bytes("B"));
+            let proof = client::prove(&identity, text("password"), &salt, &bytes("a"), &b_pub);
+            assert_eq!(proof.a_pub.to_bytes_be(), a_pub);
+            let proved = prove(&identity, &salt, &b, &verifier, &a_pub, &m1);
+            assert_eq!(proved, Some((bytes("M2"), bytes("K"))), "{identity}");
+            let found = [
+                ("salt", salt[0] == 0),
+                ("v", verifier.len() < GROUP_BYTES),
+                ("A", a_pub.len() < GROUP_BYTES),
+                ("B", b_pub.len() < GROUP_BYTES),
+                ("S", proof.s.to_bytes_be().len() < GROUP_BYTES),
+                ("K", proof.key[0] == 0),
+                ("M1", proof.m1[0] == 0),
+                ("M2", proof.m2[0] == 0),
+            ];
+            short.extend(
+                found
+                    .iter()
+                    .filter(|(_, zero)| *zero)
+                    .map(|(name, _)| *name),
+            );
+        }
+        for name in ["salt", "v", "A", "B", "S", "K", "M1", "M2"] {
+            assert!(short.contains(&name), "no leading zero byte in {name}");
+        }
+    }
 }
