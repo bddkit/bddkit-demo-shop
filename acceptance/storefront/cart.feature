@@ -23,12 +23,15 @@ Feature: Cart and checkout
     When I am on "/cart"
     And I follow "Check out"
     Then the page says "New here?"
+    And the page says "Log in to check out. Your cart is kept."
     When the customer fills in the login form
     # Not by the heading first: the form that leaves has one too, and it goes stale while it is read.
     Then the page says "Delivery address"
     And the page shows the heading "Checkout"
     And I should be on "/checkout"
     And the page says "54.90 EUR"
+    And the "main .summary" element should contain "1 × Zephyr Handbook"
+    And the "main" element should contain "Edit cart"
     And the page fits the window
     And the page has no accessibility violations
     When I am on "/cart"

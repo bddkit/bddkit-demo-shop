@@ -1,9 +1,10 @@
 // The cart and the checkout: the lines, the amounts, the address and the order.
 
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { address, forgetAddress, loggedIn, logins, refused } from "../account";
 import { cart, change, dropped, refresh, short, type Cart as Held, type Line } from "../cart";
 import { price, shop } from "../catalog";
+import { COUNTRIES } from "../countries";
 import { Drawing } from "../drawing";
 import type { Failure } from "../shop/client";
 import { DEMO, Field, Heading, input, Login, stay } from "./account";
@@ -198,8 +199,50 @@ const FIELDS = [
   { id: "line2", label: "Address, second line (optional)", autocomplete: "address-line2", maxLength: 200, required: false },
   { id: "city", label: "City", autocomplete: "address-level2", maxLength: 200 },
   { id: "postcode", label: "Postcode", autocomplete: "postal-code", maxLength: 32 },
-  { id: "country", label: "Country code, two letters", autocomplete: "country", maxLength: 2, pattern: "[A-Za-z]{2}" },
 ];
+
+function Country() {
+  // Set once, as the fields' `defaultValue`: a select held to `address` would lose
+  // what was picked when a redraw comes before `address` has heard of it.
+  const select = useRef<HTMLSelectElement>(null);
+  useLayoutEffect(() => void (select.current!.value = address.country ?? ""), []);
+  return (
+    <div>
+      <label for="country">Country</label>
+      <select id="country" ref={select} required autocomplete="country" onChange={(event) => void (address.country = event.currentTarget.value)}>
+        <option value="">Choose a country</option>
+        {COUNTRIES.map(([code, name]) => (
+          <option key={code} value={code}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** What is about to be ordered; the cart's page changes it. */
+function Summary({ items }: { items: Line[] }) {
+  return (
+    <>
+      <h2>Your items</h2>
+      <ul class="summary">
+        {items.map((line) => (
+          <li key={line.sku}>
+            <span>
+              {line.quantity} × {[line.name, ...variant(line)].join(", ")}
+              {short.value.includes(line.sku) && <span class="sold-out"> Not enough in stock</span>}
+            </span>
+            <span class="price">{price(line.price_cents * line.quantity)}</span>
+          </li>
+        ))}
+      </ul>
+      <p>
+        <a href="/cart">Edit cart</a>
+      </p>
+    </>
+  );
+}
 
 function refusal(failure: Failure): string {
   if (failure.code === "payment_unavailable") return "The payment provider does not answer. Nothing was ordered and your cart is as it was. Try again in a minute.";
@@ -257,8 +300,7 @@ function Order() {
     sending.current = true;
     setBusy(true);
     setNotice("");
-    const fields = Object.fromEntries(FIELDS.map(({ id }) => [id, input(form, id).value.trim()]).filter(([, value]) => value));
-    if (fields.country) fields.country = fields.country.toUpperCase();
+    const fields = Object.fromEntries([...FIELDS.map(({ id }) => id), "country"].map((id) => [id, input(form, id).value.trim()]).filter(([, value]) => value));
     // A call that throws says nothing of the order.
     const result = await shop
       .request<{ payment_url: string }>("POST", "orders", { address: fields, total_cents: held.total_cents })
@@ -303,6 +345,9 @@ function Order() {
               {FIELDS.map((field) => (
                 <Field key={field.id} {...field} defaultValue={address[field.id]} onInput={(event) => void (address[field.id] = event.currentTarget.value)} />
               ))}
+              <Country />
+              {/* After a refusal for stock the lines are above, where they can be changed. */}
+              {!stock && <Summary items={held.items} />}
               <Totals held={held} />
               <p class="line">{DEMO}</p>
               <button disabled={busy}>{busy ? "Placing the order…" : "Place order and pay"}</button>

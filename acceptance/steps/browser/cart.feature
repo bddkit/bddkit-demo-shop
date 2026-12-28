@@ -15,7 +15,7 @@ Feature: Cart and checkout steps
     And I fill in "Address" with "12 Brivibas iela"
     And I fill in "City" with "Riga"
     And I fill in "Postcode" with "LV-1010"
-    And I fill in "Country code, two letters" with "LV"
+    And I select "Latvia" from "Country"
 
   @imports(customer_id)
   Scenario: the browser has left for the payment page
