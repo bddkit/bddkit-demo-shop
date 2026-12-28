@@ -22,7 +22,7 @@ const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
 pub(crate) async fn show(State(app): State<App>, Path(id): Path<String>) -> impl IntoResponse {
     let payment = app.payments().get(&id).cloned();
     let (status, content) = match payment {
-        Some(payment) => (StatusCode::OK, known(&payment)),
+        Some(payment) => (StatusCode::OK, known(&payment, &app.merchant_name)),
         None => (
             StatusCode::NOT_FOUND,
             "<h2>Payment not found</h2>\n\
@@ -57,7 +57,7 @@ pub(crate) async fn show(State(app): State<App>, Path(id): Path<String>) -> impl
     (status, headers, page)
 }
 
-fn known(payment: &Payment) -> String {
+fn known(payment: &Payment, merchant: &str) -> String {
     let amount = format!(
         "{}.{:02} {}",
         payment.amount_cents / 100,
@@ -77,10 +77,12 @@ fn known(payment: &Payment) -> String {
     };
     format!(
         "<p class=\"mute\">Order reference {reference}</p>\n\
+         <p>Payment to {merchant}</p>\n\
          <p class=\"amount\">{amount}</p>\n\
          {state}\n\
          <p class=\"back\">{back}</p>",
         reference = escape(&payment.reference),
+        merchant = escape(merchant),
     )
 }
 

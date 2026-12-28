@@ -26,6 +26,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         .map_err(|_| "PAYMENT_RESULT_DELAY_MS is malformed: expected milliseconds")?;
     let app = app(Config {
         public_url: required("PAYMENT_PUBLIC_URL")?,
+        merchant_name: required("PAYMENT_MERCHANT_NAME")?,
         webhook_url: required("PAYMENT_WEBHOOK_URL")?,
         result_delay: Duration::from_millis(delay),
         vault_addr: required("VAULT_ADDR")?,
