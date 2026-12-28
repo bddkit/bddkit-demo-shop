@@ -81,6 +81,8 @@ services:
       PAYMENT_LISTEN_ADDR: 0.0.0.0:8081
       # Where the customer pays. Behind the `proxy` of the `https` profile.
       PAYMENT_PUBLIC_URL: https://local-demo-pay.bddkit.dev
+      # Who the payment page says is paid.
+      PAYMENT_MERCHANT_NAME: bddkit demo shop
       PAYMENT_WEBHOOK_URL: http://shop:8080/webhooks/payment
       PAYMENT_RESULT_DELAY_MS: "500"
       VAULT_ADDR: http://vault:8200

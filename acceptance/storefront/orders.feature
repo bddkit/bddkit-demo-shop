@@ -23,13 +23,21 @@ Feature: The customer's orders
     And the page says "Zephyr Handbook"
     And the page says "54.90 EUR"
     And the page says "12 Brivibas iela"
+    And the page says "Latvia"
     And the page fits the window
     And the page has no accessibility violations
     When I press "Cancel order"
+    # One press asks, and the order is as it was until the answer.
+    Then the page says "The items do not go back to your cart"
+    And the page fits the window
+    And the page has no accessibility violations
+    And I should have "orders" with "id: <<order_id>>, status: awaiting_payment"
+    When I press "Yes, cancel the order"
     # The order's page names the list too, so the list is waited for by its rows.
     Then I expect the next assertion to pass within "10" seconds
     And the "main .orders" element should contain "Cancelled"
     And I should be on "/orders"
+    And the page says "Your order was cancelled"
     And the page says "<<order_id>>"
     And the page fits the window
     And the page has no accessibility violations
@@ -101,6 +109,7 @@ Feature: The customer's orders
     Then the response code is 202
     Given I use "shop" api
     Then the page says "Paid"
+    And the page says "We write to the email address of your account when an order is paid"
     And the "main" element should not contain "Cancel order"
     When I execute the script "return window.stayed"
     Then variable "script_result" should be equal to "yes"
@@ -159,6 +168,7 @@ Feature: The customer's orders
     When the customer pays with the card "4000000000000002"
     Then the card is taken for processing
     And the order becomes "awaiting_payment"
+    And the page says "If your card was declined, nothing was charged"
     And the page fits the window
     And the page has no accessibility violations
     When the customer pays with another card "4242424242424242"

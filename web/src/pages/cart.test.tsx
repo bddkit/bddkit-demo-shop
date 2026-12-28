@@ -3,7 +3,7 @@ import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../app";
-import { loggedIn } from "../account";
+import { ended, loggedIn } from "../account";
 import { change, forget } from "../cart";
 import { path, search } from "../router";
 import { get, remove, set } from "../shop/store";
@@ -18,13 +18,13 @@ const held = (items: Line[]) => {
 /** The customer's lines, what `POST orders` answers, and what was sent. */
 let lines: Line[];
 let order: () => Response;
-let sent: { method: string; path: string; signal?: AbortSignal | null }[];
+let sent: { method: string; path: string; body?: string; signal?: AbortSignal | null }[];
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
 const refusal = (status: number, code: string, skus?: string[]) => () => json({ error: { code, message: code, skus } }, status);
 
 vi.stubGlobal("fetch", async (url: URL, init: RequestInit) => {
   const at = String(url).split("/api/v1/")[1]!;
-  sent.push({ method: init.method!, path: at, signal: init.signal });
+  sent.push({ method: init.method!, path: at, body: init.body as string, signal: init.signal });
   if (at === "orders") return order();
   if (at === "cart/merge") return json({ ...held(lines), dropped: [] });
   if (init.method === "DELETE") lines = lines.filter((one) => !at.endsWith(one.sku));
@@ -57,6 +57,8 @@ async function open(at: string) {
 async function placeOrder() {
   await act(() => {
     main().querySelectorAll("input").forEach((input) => (input.value ||= "LV"));
+    const country = main().querySelector<HTMLSelectElement>("#country")!;
+    country.value ||= "LV";
     main().querySelector("form")!.requestSubmit();
   });
 }
@@ -150,6 +152,8 @@ test.each([
   await has("Delivery address");
   field("recipient").value = "Alice Home";
   await act(() => void field("recipient").dispatchEvent(new Event("input", { bubbles: true })));
+  field("country").value = "DE";
+  await act(() => void field("country").dispatchEvent(new Event("change", { bubbles: true })));
   const tabs = new BroadcastChannel("shop-session");
   await remove("session");
   tabs.postMessage("ended");
@@ -159,6 +163,7 @@ test.each([
   tabs.postMessage("in");
   await has("Delivery address");
   expect(field("recipient").value).toBe(kept);
+  expect(field("country").value).toBe(kept && "DE");
   tabs.close();
 });
 
@@ -199,4 +204,40 @@ test("a change that the shop refuses is said, and the line shows what the cart h
   await has("We could not change your cart");
   expect(select.value).toBe("2");
   vi.stubGlobal("fetch", real);
+});
+
+test("the country is picked by its name and sent as its two letters", async () => {
+  await open("/checkout");
+  await has("Place order and pay");
+  const country = main().querySelector<HTMLSelectElement>("#country")!;
+  expect(country.getAttribute("autocomplete")).toBe("country");
+  expect(country.required).toBe(true);
+  expect(country.value).toBe("");
+  const germany = [...country.options].find((option) => option.textContent === "Germany")!;
+  // No event: what was picked stays through a redraw, heard of or not.
+  country.value = germany.value;
+  await placeOrder();
+  await has("The payment provider does not answer");
+  expect(JSON.parse(sent.find((one) => one.path === "orders")!.body!).address.country).toBe("DE");
+  expect(country.value).toBe("DE");
+});
+
+test("the checkout lists what is ordered, and leads to the cart to change it", async () => {
+  await open("/checkout");
+  await has("Place order and pay");
+  expect([...main().querySelectorAll(".summary li")].map((item) => item.textContent)).toEqual(["2 × Item A2.00 EUR", "2 × Item B2.00 EUR"]);
+  expect(main().querySelector('a[href="/cart"]')!.textContent).toBe("Edit cart");
+});
+
+test("a guest at the checkout is told why the login, and that the cart is kept", async () => {
+  await remove("session");
+  // A session that ended elsewhere has no message at this login.
+  ended.value = { at: "/account", name: "your account" };
+  await open("/checkout");
+  await has("Log in to check out. Your cart is kept.");
+  // Its own has one, which is enough.
+  await act(() => void (ended.value = { at: "/checkout", name: "your checkout" }));
+  await has("Log in again to return to your checkout");
+  expect(main().textContent).not.toContain("Your cart is kept");
+  ended.value = undefined;
 });

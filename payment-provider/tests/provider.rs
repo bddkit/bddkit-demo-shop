@@ -62,6 +62,7 @@ async fn shop(refusals: usize) -> (String, UnboundedReceiver<(String, String)>) 
 async fn provider(vault: String, webhook_url: String, delay: Duration) -> String {
     let config = Config {
         public_url: "http://pay.test/".to_owned(),
+        merchant_name: "Ada & <Sons>".to_owned(),
         webhook_url,
         result_delay: delay,
         vault_addr: vault,
@@ -398,6 +399,10 @@ async fn the_page_takes_its_return_address_from_the_merchant_only() {
     assert!(body.contains("&lt;script&gt;&amp;&quot;&#39;"), "{body}");
     assert!(!body.contains(hostile), "{body}");
     assert!(body.contains("54.90 EUR"), "{body}");
+    assert!(
+        body.contains("<p>Payment to Ada &amp; &lt;Sons&gt;</p>"),
+        "{body}"
+    );
 
     // Without a return address there is nothing to follow.
     let plain = create(&provider, "order-2").await;

@@ -4,6 +4,7 @@ import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { loggedIn, logins } from "../account";
 import { price, shop, useLoad } from "../catalog";
+import { countryName } from "../countries";
 import { Drawing } from "../drawing";
 import { navigate } from "../router";
 import type { Failure } from "../shop/client";
@@ -33,6 +34,9 @@ const day = (at: string) => new Date(at).toLocaleDateString("en-GB", { day: "num
 
 const Status = ({ of }: { of: Order["status"] }) => <span class={`status ${of}`}>{STATUS[of]}</span>;
 
+/** An order was just cancelled: the list it leads to says so, once. */
+let cancelled = false;
+
 /** A guest gets the login form at the same address. */
 function Mine({ at, children }: { at: string; children: ComponentChildren }) {
   if (loggedIn.value) return <Fragment key={logins.value}>{children}</Fragment>;
@@ -57,9 +61,22 @@ function List() {
   useEffect(() => {
     if (error?.code === "unauthorized") loggedIn.value = false;
   }, [error]);
+  // The box is there before its words, so that they are announced.
+  const [said, setSaid] = useState(false);
+  useEffect(() => {
+    setSaid(cancelled);
+    cancelled = false;
+  }, []);
   return (
     <div class="cart">
       <Heading>Your orders</Heading>
+      <div role="status">
+        {said && (
+          <div class="message">
+            <p>Your order was cancelled.</p>
+          </div>
+        )}
+      </div>
       {error ? (
         <Unread what="your orders" retry={retry} />
       ) : !data ? (
@@ -160,6 +177,17 @@ function Payment({ order, again }: { order: Order; again: () => Promise<void> })
   // An answer may come after the reader has left.
   const here = useRef(true);
   useEffect(() => () => void (here.current = false), []);
+  // One press asks, the next one cancels.
+  const [asking, setAsking] = useState(false);
+  const offer = useRef<HTMLButtonElement>(null);
+  const keep = useRef<HTMLButtonElement>(null);
+  const asked = useRef(false);
+  // The pressed button is gone either way: the focus goes to the safe answer, and back.
+  useLayoutEffect(() => {
+    if (asking) keep.current?.focus();
+    else if (asked.current) offer.current?.focus();
+    asked.current = asking;
+  }, [asking]);
   const cancel = async () => {
     if (sending.current) return;
     sending.current = true;
@@ -167,11 +195,17 @@ function Payment({ order, again }: { order: Order; again: () => Promise<void> })
     setRefusal(undefined);
     const result = await shop.request("POST", `orders/${order.id}/cancel`).catch(unreached);
     if (!here.current) return;
-    if (result.ok) return navigate("/orders");
+    if (result.ok) {
+      cancelled = true;
+      return navigate("/orders");
+    }
     // The order first, so that the refusal is said of what it is now.
     await again();
     sending.current = false;
     setBusy(false);
+    // The refusal takes the focus, not the button that comes back.
+    asked.current = false;
+    setAsking(false);
     setRefusal(result.code);
   };
   const said = refusal && kept(refusal, order.status);
@@ -203,17 +237,32 @@ function Payment({ order, again }: { order: Order; again: () => Promise<void> })
       {order.status === "awaiting_payment" && (
         <div class="pay">
           <p>{timeLeft(left)}</p>
-          {open && <p>If you have just paid, this page changes by itself in a moment.</p>}
+          {/* The shop does not say whether a card was declined, so this holds either way. */}
+          {open && <p>This page changes by itself when a payment arrives. If your card was declined, nothing was charged: you can try another card.</p>}
         </div>
       )}
       {open && (
         <div class="pay" ref={buttons}>
-          <a class="button" href={order.payment_url}>
-            Pay
-          </a>
-          <button type="button" class="secondary bad" disabled={busy} onClick={cancel}>
-            {busy ? "Cancelling…" : "Cancel order"}
-          </button>
+          {asking ? (
+            <div key="asked" class="message bad pay" role="group" aria-labelledby="cancel-question">
+              <p id="cancel-question">Cancel this order? The items do not go back to your cart, and this cannot be undone.</p>
+              <button ref={keep} type="button" class="secondary" disabled={busy} onClick={() => setAsking(false)}>
+                Keep the order
+              </button>
+              <button type="button" class="secondary bad" disabled={busy} onClick={cancel}>
+                {busy ? "Cancelling…" : "Yes, cancel the order"}
+              </button>
+            </div>
+          ) : (
+            <Fragment key="offer">
+              <a class="button" href={order.payment_url}>
+                Pay
+              </a>
+              <button ref={offer} type="button" class="secondary bad" onClick={() => setAsking(true)}>
+                Cancel order
+              </button>
+            </Fragment>
+          )}
         </div>
       )}
     </>
@@ -258,7 +307,7 @@ function Detail({ order }: { order: Order }) {
       <Amounts held={order} />
       <h2>Delivery address</h2>
       <address>
-        {[recipient, line1, line2, `${postcode} ${city}`, country].filter(Boolean).map((part, index) => (
+        {[recipient, line1, line2, `${postcode} ${city}`, countryName(country)].filter(Boolean).map((part, index) => (
           <div key={index}>{part}</div>
         ))}
       </address>
@@ -296,6 +345,10 @@ function One({ id }: { id: string }) {
           <div class="order-status" aria-live="polite">
             <Status of={order.status} />
           </div>
+          {/* A letter that was lost is not sent again, so none is said to be sent. */}
+          {order.status === "paid" && (
+            <p>Thank you. We write to the email address of your account when an order is paid. If no letter came, your order is paid all the same.</p>
+          )}
           <Payment order={order} again={again} />
           <p class="line">
             Order number {order.id}, placed {day(order.created_at)}. <a href="/orders">Your orders</a>

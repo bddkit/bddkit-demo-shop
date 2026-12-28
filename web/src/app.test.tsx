@@ -193,6 +193,7 @@ test("two presses of the order button send one order", async () => {
   const form = page.root.querySelector<HTMLFormElement>("main form")!;
   // The browser sends nothing while a required field is empty.
   form.querySelectorAll("input").forEach((input) => (input.value = "LV"));
+  form.querySelector("select")!.value = "LV";
   await act(() => {
     form.requestSubmit();
     form.requestSubmit();

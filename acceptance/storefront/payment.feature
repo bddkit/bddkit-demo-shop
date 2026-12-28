@@ -11,6 +11,7 @@ Feature: The provider's payment page
     Then the page title should be "Tollgate Pay"
     And the page says "10.00 EUR"
     And the page says "Order reference"
+    And the page says "Payment to bddkit demo shop"
     And the page says "4242 4242 4242 4242"
     And the page says "4000 0000 0000 0002"
     And the page says "Back to the shop"

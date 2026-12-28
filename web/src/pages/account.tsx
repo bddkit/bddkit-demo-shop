@@ -205,6 +205,8 @@ export function Login({ query, next = returnPath(query) }: { query: string; next
   return (
     <div class="account">
       <Heading>Log in</Heading>
+      {/* An ended session has its own message above the form. */}
+      {next === "/checkout" && ended.value?.at !== next && <p>Log in to check out. Your cart is kept.</p>}
       <form method="post" onSubmit={stay(send)}>
         <Field id="email" label="Email" type="email" autocomplete="username" maxLength={254} defaultValue={email.value} />
         <Field id="password" label="Password" type="password" autocomplete="current-password" error={under("password")} />

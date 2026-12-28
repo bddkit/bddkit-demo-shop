@@ -31,6 +31,8 @@ const DECLINED: &str = "4000000000000002";
 pub struct Config {
     /// Where the customer reaches the provider, without a trailing slash.
     pub public_url: String,
+    /// Who is paid, as the customer's page names them.
+    pub merchant_name: String,
     pub webhook_url: String,
     /// How long a card is processed.
     pub result_delay: Duration,
@@ -76,6 +78,7 @@ struct Provider {
     vault: Vault,
     http: reqwest::Client,
     public_url: String,
+    merchant_name: String,
     webhook_url: String,
     result_delay: Duration,
 }
@@ -103,6 +106,7 @@ pub fn app(config: Config) -> Result<Router, reqwest::Error> {
             .redirect(reqwest::redirect::Policy::none())
             .build()?,
         public_url: config.public_url.trim_end_matches('/').to_owned(),
+        merchant_name: config.merchant_name,
         webhook_url: config.webhook_url,
         result_delay: config.result_delay,
     };

@@ -233,7 +233,7 @@ If the provider refuses to close the payment of an order past its deadline, the 
 
 ## Payment provider
 
-[`payment-provider/`](payment-provider/) is a second program in the same image, at <http://127.0.0.1:8081>. It keeps payments in memory. It is another company's site, Tollgate Pay: it shares no code or style with the shop. Its `url` for a payment is a page on `https://local-demo-pay.bddkit.dev`, which the proxy serves, with a card field; the page waits for the result, offers another try after a decline and sends a paid customer back to the shop. An error has the same form as in the shop's API, except that a body that is not the expected JSON is refused in plain text.
+[`payment-provider/`](payment-provider/) is a second program in the same image, at <http://127.0.0.1:8081>. It keeps payments in memory. It is another company's site, Tollgate Pay: it shares no code or style with the shop. The page names whom the customer pays, from `PAYMENT_MERCHANT_NAME`. Its `url` for a payment is a page on `https://local-demo-pay.bddkit.dev`, which the proxy serves, with a card field; the page waits for the result, offers another try after a decline and sends a paid customer back to the shop. An error has the same form as in the shop's API, except that a body that is not the expected JSON is refused in plain text.
 
 | Request | Access | What it does |
 | --- | --- | --- |
