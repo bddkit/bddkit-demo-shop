@@ -1,0 +1,36 @@
+# The recording of the purchase, run by ./record.sh: one browser, so that the
+# recorder writes one file, and the addresses of ../storefront/bddkit.yaml.
+paths: [purchase.feature]
+templates: [../steps/common/, ../steps/browser/]
+
+default_api: shop
+concurrency: 1
+
+resources:
+  api:
+    shop:
+      base_url: http://127.0.0.1:8080
+    mailpit:
+      base_url: http://127.0.0.1:8025
+  # A real window that fills the recorded screen. The banner of automation and
+  # the offers to keep the password would cover the page.
+  browser:
+    film:
+      browser: chrome
+      url: http://127.0.0.1:4444
+      base_url: https://local-demo-shop.bddkit.dev
+      headless: false
+      # The screen is 1280x800 and the scale 1.25, so that the notes are read in a
+      # small player.
+      window: 1024x640
+      capabilities:
+        acceptInsecureCerts: true
+        se:recordVideo: true
+        goog:chromeOptions:
+          args: ["--force-device-scale-factor=1.25", "--blink-settings=preferredColorScheme=1"]
+          excludeSwitches: ["enable-automation"]
+          prefs:
+            credentials_enable_service: false
+            profile.password_manager_enabled: false
+            profile.password_manager_leak_detection: false
+      note: {text: "#ffffff", background: "#1a1a1a", x: 500, y: 450}
