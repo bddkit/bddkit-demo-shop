@@ -44,6 +44,8 @@ body { margin: 0; }
 h1, h2, h3, p, ul, figure { margin: 0 0 14px; }
 ul { padding: 0; list-style: none; }
 p { max-width: 65ch; }
+/* No word or half a link alone on a last line. */
+p, li, h1, h2, h3, figcaption { text-wrap: pretty; }
 a { color: inherit; }
 h1, h2, h3, .name, figcaption, caption { font-family: Besley, serif; }
 h1, .title, .name { font-weight: 800; line-height: 1.15; }
@@ -52,7 +54,10 @@ h2 { font-size: 1.5rem; }
 .grid :is(h2, h3) { font-size: 1.1875rem; margin: 8px 0 4px; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 h1[tabindex="-1"]:focus { outline: none; }
-.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The skip link is there for the keyboard, and shows itself to it. */
+.hidden, .skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.skip:focus { display: inline-block; margin: 8px 8px 0; padding: 4px 8px; }
 
 .sheet { max-width: 1240px; margin: 0 auto; padding: 14px 28px; }
 
@@ -63,9 +68,10 @@ footer { border-top: 5px double var(--rule); margin-top: 28px; font-size: 0.875r
 .name { font-size: clamp(1.75rem, 4.5vw, 3.5rem); text-decoration: none; }
 .index { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 14px; margin-top: 8px; }
 .index nav { display: flex; flex-wrap: wrap; gap: 0 22px; }
-.index nav a { padding: 10px 0; text-decoration: none; border-bottom: 3px solid transparent; }
-.index nav a[aria-current] { border-bottom-color: var(--ink); }
-.masthead div a, .departments a, .sort a, .pages a, .message a, .note a { display: inline-block; min-height: 24px; }
+/* No transparent border for the others: forced colours would paint it. */
+.index nav a { padding: 10px 0 13px; text-decoration: none; }
+.index nav a[aria-current] { padding-bottom: 10px; border-bottom: 3px solid var(--ink); }
+.masthead div a, .clear a, .departments a, .sort a, .pages a, .message a, .note a { display: inline-block; min-height: 24px; }
 [role="search"] { display: flex; align-items: end; gap: 8px; flex: 0 1 26rem; }
 [role="search"] label { flex: 1; }
 
@@ -74,6 +80,8 @@ input:not([type="radio"]), select {
   display: block;
   width: 100%;
   height: 44px;
+  /* Clear of the focus ring, which takes 5px around the field. */
+  margin-top: 8px;
   padding: 0 8px;
   border: 1px solid var(--rule);
   border-radius: 0;
@@ -99,6 +107,8 @@ button:disabled, button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
 .message p:last-child { margin: 0; }
 .sold-out { color: var(--bad); font-weight: 700; margin: 4px 0; }
 .price { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* At twice the text size a long price is wider than half a phone. */
+.foot .price, .price.large { white-space: normal; }
 .price.large { font-size: 2rem; }
 
 /* Shared borders: the rule shows through the gaps. */
@@ -127,6 +137,7 @@ button:disabled, button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
 
 .listing { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 28px; align-items: start; }
 .filters { border-top: 1px solid var(--rule); }
+.clear { margin: 8px 0 0; }
 .filters summary { min-height: 44px; padding: 10px 0; font-weight: 700; }
 .filters form { display: grid; gap: 14px; padding: 14px 0; }
 .sort { display: flex; flex-wrap: wrap; gap: 4px 14px; }
@@ -138,14 +149,22 @@ button:disabled, button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
 .product .drawing { max-width: 34rem; margin: 0 auto; }
 figcaption { font-style: italic; font-size: 0.875rem; margin-top: 14px; }
 .choice { border: 0; margin: 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; }
-.choice legend { font-size: 0.875rem; padding: 0; margin-bottom: 4px; }
+.choice legend { font-size: 0.875rem; padding: 0; margin-bottom: 8px; }
 .choice label { position: relative; font-size: 1rem; }
 .choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .choice span { display: flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid var(--rule); margin: 0 -1px -1px 0; }
 .choice input:checked + span { background: var(--ink); color: var(--bg); }
 .choice input:disabled { cursor: default; }
+/* A contrast theme takes the fill away; the system's colours for a selection keep it. */
+@media (forced-colors: active) {
+  .choice input:checked + span { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
 .choice input:disabled + span { text-decoration: line-through; color: var(--mute); }
 .choice input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; position: relative; }
+/* The chosen box keeps its own colours there, and its ring would keep the shop's ink. */
+@media (forced-colors: active) {
+  .choice input:checked:focus-visible + span { outline-color: CanvasText; }
+}
 .product button { width: 100%; }
 .note { margin: 8px 0; min-height: 1.5rem; }
 .note.bad { color: var(--bad); }
@@ -162,6 +181,8 @@ td { font-variant-numeric: tabular-nums; }
 .account form p { margin: 0; }
 .account input[aria-invalid] { border-color: var(--bad); }
 .account .error { color: var(--bad); margin: 4px 0 0; }
+/* Clear of the focus ring of the field above. */
+.account form input + :is(.line, .error) { margin-top: 8px; }
 .account button { width: 100%; }
 .session-note .message { max-width: 28rem; margin-bottom: 14px; }
 .account .note:empty { display: none; }
@@ -183,7 +204,8 @@ td { font-variant-numeric: tabular-nums; }
 .lines select { width: 5rem; }
 .lines .price { text-align: right; }
 button.bad { border-color: var(--bad); color: var(--bad); }
-.button { display: flex; align-items: center; justify-content: center; min-height: 44px; background: var(--ink); color: var(--bg); font-weight: 700; text-decoration: none; }
+/* The border is for forced colours, which take the fill away. */
+.button { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid transparent; background: var(--ink); color: var(--bg); font-weight: 700; text-decoration: none; }
 .totals td { text-align: right; }
 .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 14px; }
 .top p { margin: 0; }
@@ -208,7 +230,9 @@ address { font-style: normal; }
 @media (min-width: 820px) {
   /* The head of the table says it. */
   .lines .quantity { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .filters[open] summary { display: none; }
+  .filters details[open] summary { display: none; }
+  /* Its label is out of sight here, so it stays in line with its row. */
+  .lines select { margin-top: 0; }
 }
 
 @media (max-width: 819px) {
@@ -225,7 +249,7 @@ address { font-style: normal; }
   .lines tbody tr { display: grid; grid-template-columns: 5rem auto 1fr; column-gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
   .lines tbody td { border: 0; padding: 4px 0; }
   .lines .item { grid-column: 1 / -1; }
-  .lines .price { grid-column: 2 / -1; }
+  .lines .price { grid-column: 2 / -1; white-space: normal; }
   .lines tbody td:last-child { grid-column: 2 / -1; }
   [role="search"] { flex-basis: 100%; }
   .narrow { display: inline; }

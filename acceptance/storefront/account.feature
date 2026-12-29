@@ -81,6 +81,9 @@ Feature: Account pages
     And I fill in "Email" with "<<customer_email>>"
     And I fill in "Name" with "Charles Babbage"
     And I fill in "Phone" with "+371 20000001"
+    And I fill in "Password" with "seven77"
+    And I press "Create account"
+    Then the password is refused as too short
     And I fill in "Password" with "another password"
     And I press "Create account"
     Then the page says "This address already has an account"

@@ -134,7 +134,7 @@ npm ci
 SHOP_URL=http://127.0.0.1:8080 npm test -- stand
 ```
 
-[`acceptance/storefront/`](acceptance/storefront/) opens the pages in a real browser at desktop and phone width, in the light and the dark theme, and checks each with [axe-core](https://github.com/dequelabs/axe-core) for WCAG 2 A and AA. The test puts axe-core into the page; the shop never ships it. The browser runs in the stand and reaches the shop over HTTPS through the proxy:
+[`acceptance/storefront/`](acceptance/storefront/) opens the pages in a real browser at desktop and phone width, in the light and the dark theme, and checks each with [axe-core](https://github.com/dequelabs/axe-core) for WCAG 2 A and AA. The test puts axe-core into the page; the shop never ships it. [`contrast.feature`](acceptance/storefront/contrast.feature) looks at what axe-core does not: a browser with forced colours, as a contrast theme gives them. The browser runs in the stand and reaches the shop over HTTPS through the proxy:
 
 ```sh
 docker compose --profile browser up --wait

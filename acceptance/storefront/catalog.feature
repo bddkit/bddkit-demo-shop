@@ -16,6 +16,7 @@ Feature: Catalog and product pages
     Then the page shows the heading "Books"
     And the page says "50 products"
     And the focus is on the heading
+    And the first link skips to the content
 
     Examples:
       | browser       |
@@ -34,6 +35,7 @@ Feature: Catalog and product pages
     And I press "Show results"
     Then the page says "4 products"
     And the address ends with "?attr.color=red&attr.size=XS"
+    And the filters are put away, and say that 2 are chosen
     And the page fits the window
     And the page has no accessibility violations
     When I follow "Velvet Jacket"
@@ -43,6 +45,9 @@ Feature: Catalog and product pages
     Then the page says "4 products"
     And the address ends with "?attr.color=red&attr.size=XS"
     And the "Size" field should contain "XS"
+    When I follow "Clear the filters"
+    Then the page says "50 products"
+    And the address ends with ""
     And the browser console should have no errors
 
     Examples:
@@ -137,6 +142,10 @@ Feature: Catalog and product pages
     And the page says "Sold out"
     And the page fits the window
     And the page has no accessibility violations
+    # A load of the address fills the search box.
+    When I am on "/search?q=EL-003"
+    Then the page says "1 product"
+    And the "Search by name or SKU" field should contain "EL-003"
 
     Examples:
       | browser       |
@@ -193,3 +202,27 @@ Feature: Catalog and product pages
       | browser       |
       | desktop-light |
       | phone-dark    |
+
+  Scenario: Text twice as large does not scroll a phone sideways
+    Given I use "phone-light" browser
+    And I am on "/search?sort=-price"
+    And the page says "products"
+    When the text is twice as large
+    Then the page fits the window
+    When I am on "/category/electronics?sort=-price"
+    And the page says "products"
+    And the text is twice as large
+    Then the page fits the window
+    # The longest prices of the shop: one of the dearest, and ten of it.
+    When I am on "/product/velvet-laptop"
+    And the page shows the heading "Velvet Laptop"
+    And the text is twice as large
+    Then the page fits the window
+    When I press "Add to cart"
+    Then the page says "In your cart"
+    When I follow "Go to cart"
+    Then the page shows the heading "Cart"
+    When I select "10" from "main select"
+    Then the header says "Cart (10)"
+    And the page says "18,990.00 EUR"
+    And the page fits the window

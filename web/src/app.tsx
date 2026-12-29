@@ -1,4 +1,4 @@
-import { useEffect } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { loggedIn, watch } from "./account";
 import { count, forget, refresh } from "./cart";
 import { DEPARTMENTS, shop } from "./catalog";
@@ -54,6 +54,13 @@ export function App() {
     void refresh();
     return () => stops.forEach((stop) => stop());
   }, []);
+  // The search box follows the address. Not by `value`: a redraw, as when the
+  // cart arrives, would take what is being typed.
+  const box = useRef<HTMLInputElement>(null);
+  const q = path.value === "/search" ? (new URLSearchParams(search.value).get("q") ?? "") : "";
+  useLayoutEffect(() => {
+    box.current!.value = q;
+  }, [q]);
   const find = (event: Event) => {
     event.preventDefault();
     const q = String(new FormData(event.target as HTMLFormElement).get("q")).trim();
@@ -61,6 +68,10 @@ export function App() {
   };
   return (
     <>
+      {/* The router leaves a link within the page to the browser. */}
+      <a class="skip" href="#main">
+        Skip to content
+      </a>
       <header class="sheet">
         <div class="masthead">
           <a class="name" href="/">
@@ -83,13 +94,13 @@ export function App() {
           <form role="search" action="/search" onSubmit={find}>
             <label>
               Search by name or SKU
-              <input type="search" name="q" />
+              <input ref={box} type="search" name="q" />
             </label>
             <button class="secondary">Search</button>
           </form>
         </div>
       </header>
-      <main class="sheet">
+      <main id="main" class="sheet">
         <SessionNote />
         <DroppedNote />
         <Page at={path.value} query={search.value} />

@@ -99,6 +99,18 @@ test("a filter the shop cannot read finds nothing, with a way out", async () => 
   page.close();
 });
 
+test.each([
+  ["/category/clothing?sort=x", "/category/clothing"],
+  ["/category/clothing?q=zzz", "/category/clothing"],
+  ["/search?sort=x", "/search"],
+])("%s finds nothing, with a way to another address", async (address, out) => {
+  answer = (url) => (url.endsWith("/categories") ? json(clothing) : refusal(422, "invalid_filter"));
+  const page = await show(address);
+  await page.has("Nothing found");
+  expect(page.root.querySelector("main .message a")?.getAttribute("href")).toBe(out);
+  page.close();
+});
+
 test("only what the shop knows is asked for", async () => {
   const asked: string[] = [];
   answer = (url) => (asked.push(url), new Promise(() => {}));
@@ -291,4 +303,68 @@ test("two presses of the order button send one order", async () => {
   page.close();
   await (await sessions()).remove("session");
   history.replaceState(null, "", "/");
+});
+
+const clothing = { items: [{ slug: "clothing", name: "Clothing", filters: [{ name: "size", values: ["S", "XL"] }] }] };
+const listing = (url: string) => json(url.endsWith("/categories") ? clothing : { items: [garment], total: 1, page: 1, per_page: 18 });
+
+test.each([
+  ["a phone", false, "SUMMARY"],
+  ["a desktop", true, "BUTTON"],
+])("on %s the filters count what is chosen and can be cleared", async (_name, wide, focused) => {
+  vi.stubGlobal("matchMedia", () => ({ matches: wide }));
+  answer = listing;
+  history.replaceState(null, "", "/category/clothing?attr.size=S&price_max=100&sort=price");
+  const page = await show("/category/clothing?attr.size=S&price_max=100&sort=price");
+  await page.has("Amber Jacket");
+  const q = <T extends Element>(css: string) => page.root.querySelector<T>(css)!;
+  expect(q("main summary").textContent).toBe("Filters (2)");
+  const clear = () => [...page.root.querySelectorAll<HTMLAnchorElement>("main .filters a")].find((a) => a.textContent === "Clear the filters");
+  expect(clear()!.getAttribute("href")).toBe("/category/clothing?sort=price");
+  q<HTMLDetailsElement>("main details").open = true;
+  await act(() => q<HTMLButtonElement>("main .filters button").click());
+  expect(q<HTMLDetailsElement>("main details").open).toBe(wide);
+  if (!wide) expect(document.activeElement?.tagName).toBe("SUMMARY");
+  await act(() => clear()!.click());
+  expect(document.activeElement?.tagName).toBe(focused);
+  page.close();
+  vi.unstubAllGlobals();
+  vi.stubGlobal("fetch", (url: URL) => answer(String(url)));
+  history.replaceState(null, "", "/");
+});
+
+test("the search box follows the address and keeps what is typed otherwise", async () => {
+  answer = listing;
+  const page = await show("/search?q=EL-003");
+  const box = page.root.querySelector<HTMLInputElement>('header input[name="q"]')!;
+  expect(box.value).toBe("EL-003");
+  await act(() => void (search.value = "?q=lamp"));
+  expect(box.value).toBe("lamp");
+  box.value = "typed";
+  // A redraw, as when the cart or the session arrives.
+  await act(() => void (loggedIn.value = false));
+  await act(() => void (search.value = "?q=lamp&page=2"));
+  expect(box.value).toBe("typed");
+  await act(() => void (path.value = "/cart"));
+  expect(box.value).toBe("");
+  page.close();
+});
+
+test("the first link skips to the content", async () => {
+  const page = await show("/cart");
+  const skip = page.root.querySelector("a, button, input")!;
+  expect([skip.textContent, skip.getAttribute("href"), page.root.querySelector("main")!.id]).toEqual(["Skip to content", "#main", "main"]);
+  page.close();
+});
+
+test("registration asks for a password of 8 characters, login does not", async () => {
+  loggedIn.value = false;
+  const page = await show("/register");
+  const password = () => page.root.querySelector<HTMLInputElement>("#password")!;
+  expect(password().minLength).toBe(8);
+  expect(document.getElementById(password().getAttribute("aria-describedby")!)?.textContent).toBe("At least 8 characters.");
+  page.close();
+  const login = await show("/login");
+  expect(login.root.querySelector<HTMLInputElement>("#password")!.getAttribute("minlength")).toBeNull();
+  login.close();
 });

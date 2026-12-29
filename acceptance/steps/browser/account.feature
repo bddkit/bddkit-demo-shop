@@ -101,3 +101,9 @@ Feature: Account steps
     Sets the end of the stored session into the past, as after a long break.
 
     When I execute the script "return new Promise((done) => { const open = indexedDB.open('shop'); open.onsuccess = () => { const change = open.result.transaction('state', 'readwrite'); const state = change.objectStore('state'); const read = state.get('session'); read.onsuccess = () => state.put({ ...read.result, expiresAt: 0 }, 'session'); change.oncomplete = () => done(); }; })"
+
+  Scenario: the password is refused as too short
+    The page stays, and the line under the field says why.
+
+    When I execute the script "const p = document.querySelector('input[type=password]'); return location.pathname + ' ' + p.validity.tooShort + ' ' + (document.getElementById(p.getAttribute('aria-describedby'))?.textContent ?? '')"
+    Then variable "script_result" should be equal to "/register true At least 8 characters."

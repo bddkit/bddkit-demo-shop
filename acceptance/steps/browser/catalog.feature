@@ -61,3 +61,21 @@ Feature: Catalog page steps
 
     When I execute the script "return String(Math.round(scrollY))"
     Then variable "script_result" should be equal to "<<y>>"
+
+  Scenario: the filters are put away, and say that {count:uint} are chosen
+    A phone closes the panel after "Show results" and leaves the reader at it. A desktop shows it all the time.
+
+    When I execute the script "const d = document.querySelector('main details'), s = d.querySelector('summary'); const wide = matchMedia('(min-width: 820px)').matches; return s.textContent + ', ' + (wide ? (d.open ? 'as it was' : 'closed') : (!d.open && document.activeElement === s ? 'as it was' : 'open or left'))"
+    Then variable "script_result" should be equal to "Filters (<<count>>), as it was"
+
+  Scenario: the first link skips to the content
+    It comes before everything else Tab reaches, and leads to the content. That it shows
+    itself is not checked: only the window in front matches :focus, and the suite holds several.
+
+    When I execute the script "const a = document.querySelector('a[href], button, input'); a.click(); return a.textContent + ', ' + (document.querySelector(location.hash || 'nothing')?.tagName ?? 'nowhere')"
+    Then variable "script_result" should be equal to "Skip to content, MAIN"
+
+  Scenario: the text is twice as large
+    As a reader sets it in the browser. A move within the shop keeps it.
+
+    When I execute the script "document.documentElement.style.fontSize = '200%'"
