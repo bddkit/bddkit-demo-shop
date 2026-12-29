@@ -264,9 +264,6 @@ function Profile() {
           <p>
             <a href="/orders">Your orders</a>
           </p>
-          <button type="button" class="secondary" disabled={busy} onClick={logout}>
-            {busy ? "Logging out…" : "Log out"}
-          </button>
         </>
       ) : error ? (
         <Message heading="We could not read your account" level="h2" bad>
@@ -277,6 +274,12 @@ function Profile() {
         </Message>
       ) : (
         <Loading plates={1} />
+      )}
+      {/* Once the profile is read or has failed: logging out does not need it. */}
+      {(data || error) && (
+        <button type="button" class="secondary" disabled={busy} onClick={logout}>
+          {busy ? "Logging out…" : "Log out"}
+        </button>
       )}
     </div>
   );

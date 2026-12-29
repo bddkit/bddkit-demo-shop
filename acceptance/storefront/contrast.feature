@@ -13,6 +13,7 @@ Feature: Forced colours
     When I follow "Books"
     Then the page shows the heading "Books"
     And only the current department is underlined
+    And each plate has a rule of its own in forced colours
     When I put the product "saffron-jacket" into the cart
     And I follow "Go to cart"
     Then the page shows the heading "Cart"

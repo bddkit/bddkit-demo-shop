@@ -65,8 +65,8 @@ header { border-bottom: 5px double var(--rule); }
 footer { border-top: 5px double var(--rule); margin-top: 28px; font-size: 0.875rem; color: var(--mute); }
 .masthead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 14px; }
 .masthead div { display: flex; gap: 22px; }
-/* The place of the account link until the session is known, as wide as "Log in": "Your account"
-   would wrap the row on a wide phone. Drawn, not written: the header says neither yet. */
+/* The place of the account link until the session is known, as wide as "Log in", so that "Cart"
+   stays close to where it is. Drawn, not written: the header says neither yet. */
 .account-place:empty::before { content: "Log in"; visibility: hidden; }
 .name { font-size: clamp(1.75rem, 4.5vw, 3.5rem); text-decoration: none; }
 .index { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 14px; margin-top: 8px; }
@@ -117,6 +117,10 @@ button:disabled, button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
 /* Shared borders: the rule shows through the gaps. */
 .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--rule); background: var(--rule); }
 .plate { position: relative; display: flex; flex-direction: column; padding: 14px; background: var(--bg); }
+/* Forced colours paint over the gaps' colour: each plate draws its own rule. */
+@media (forced-colors: active) {
+  .plate { outline: 1px solid CanvasText; }
+}
 .plate:hover::after, .plate:focus-within::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--ink); pointer-events: none; }
 .plate .drawing { max-width: 16rem; margin: 0 auto; }
 /* The whole plate is the link; its text stays the product's name. */
@@ -179,6 +183,8 @@ caption { text-align: left; font-weight: 800; font-size: 1.1875rem; margin-botto
 th, td { text-align: left; padding: 8px 8px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
 th { font-weight: 400; color: var(--mute); }
 td { font-variant-numeric: tabular-nums; }
+/* The last column ends where the rules do, in line with the amounts above it. */
+th:last-child, td:last-child { padding-right: 0; }
 
 /* The account pages: one column. */
 .account { max-width: 28rem; }
@@ -192,6 +198,10 @@ td { font-variant-numeric: tabular-nums; }
 .session-note .message { max-width: 28rem; margin-bottom: 14px; }
 .account .note:empty { display: none; }
 .account table { margin-bottom: 22px; }
+/* Keeps "Log out" clear of the box that says the profile cannot be read. */
+.account > .message { margin-bottom: 14px; }
+/* The form's gap spaces these already. */
+.account form :is(.summary, .totals) { margin-bottom: 0; }
 /* An address or a number has no place to break at. */
 .account td { overflow-wrap: anywhere; }
 
@@ -218,8 +228,14 @@ button.bad { border-color: var(--bad); color: var(--bad); }
 
 /* The orders: ruled rows, and the status in a ruled box. */
 .orders { border-top: 1px solid var(--rule); }
-.orders li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.orders li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
 .orders a { display: inline-block; min-height: 24px; }
+/* Dates, amounts and statuses stand in columns: the numbers are not of one width. */
+@media (min-width: 60em) {
+  .cart.history { max-width: 56rem; }
+  .orders li { display: grid; grid-template-columns: minmax(0, 23rem) minmax(0, 10rem) minmax(0, 8.5rem) auto; justify-items: start; }
+  .orders .price { justify-self: end; }
+}
 .status { display: inline-block; border: 1px solid var(--rule); padding: 4px 14px; font-weight: 700; }
 .status.paid { border-color: var(--good); color: var(--good); }
 .order-status { margin-bottom: 14px; }
@@ -230,6 +246,12 @@ address { font-style: normal; }
 .summary li { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
 .summary li > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .checkout .account h2 { margin-bottom: 0; }
+
+/* "Your account" does not fit beside the name here: the links have their own row from the
+   start, so that the header does not grow when the session becomes known. */
+@media (max-width: 32.45em) {
+  .masthead > div { flex-basis: 100%; }
+}
 
 /* Only while the filters are open: closed ones must stay openable after a resize. */
 @media (min-width: 820px) {
