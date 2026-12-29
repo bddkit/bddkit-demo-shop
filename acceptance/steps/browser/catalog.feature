@@ -45,6 +45,12 @@ Feature: Catalog page steps
     When I execute the script "return document.activeElement.tagName + ' ' + (scrollY === 0 ? 'at the top' : 'scrolled to ' + scrollY)"
     Then variable "script_result" should be equal to "H1 at the top"
 
+  Scenario: the focus is still on "{button:text}"
+    Where a keyboard user is after pressing a button that stayed.
+
+    When I execute the script "return document.activeElement.textContent"
+    Then variable "script_result" should be equal to "<<button>>"
+
   Scenario: I scroll to {y:uint} and follow "{link:text}"
     Clicks the link without bringing it into view, which would move the page.
 

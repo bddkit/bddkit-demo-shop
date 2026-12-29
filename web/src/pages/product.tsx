@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { add } from "../cart";
 import { bySize, price, useLoad, type Product, type Variant } from "../catalog";
 import { Drawing } from "../drawing";
@@ -26,8 +26,8 @@ export function ProductPage({ slug, query }: { slug: string; query: string }) {
   useSettled(Boolean(data));
   if (error?.status === 404) return <NotFound heading="No such product" />;
   if (error) return <Unavailable retry={retry} />;
+  title(data?.name ?? "Loading");
   if (!data) return <Loading plates={1} />;
-  title(data.name);
   return <Sheet key={data.slug} product={data} asked={new URLSearchParams(query).get("sku")} />;
 }
 
@@ -35,6 +35,9 @@ function Sheet({ product, asked }: { product: Product; asked: string | null }) {
   const variants = bySize(product.variants);
   const [sku, setSku] = useState(() => (variants.find((v) => v.sku === asked) ?? variants.find((v) => v.stock > 0) ?? variants[0]).sku);
   const [busy, setBusy] = useState(false);
+  // The busy button stays enabled, to keep the focus: two presses add once.
+  const sending = useRef(false);
+  const [moved, setMoved] = useState("");
   const [note, setNote] = useState<{ ok: boolean; message: string }>();
   const chosen = variants.find((v) => v.sku === sku)!;
   const attributes = { ...product.attributes, ...chosen.attributes };
@@ -43,14 +46,21 @@ function Sheet({ product, asked }: { product: Product; asked: string | null }) {
   const pick = (name: string, value: string, other: string) => {
     const offered = variants.filter((v) => String(v.attributes[name]) === value && v.stock > 0);
     const next: Variant | undefined = offered.find((v) => v.attributes[other] === chosen.attributes[other]) ?? offered[0];
+    const was = chosen.attributes[other];
+    const now = next?.attributes[other];
+    const changed = other === "color" ? "colour" : "size";
+    setMoved(was !== undefined && now !== undefined && was !== now ? `We have no ${value} in ${was}. The ${changed} is now ${now}.` : "");
     if (next) setSku(next.sku);
     setNote(undefined);
   };
 
   const buy = async () => {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setNote(undefined);
     setNote(await add(sku));
+    sending.current = false;
     setBusy(false);
   };
 
@@ -89,12 +99,21 @@ function Sheet({ product, asked }: { product: Product; asked: string | null }) {
             )
           );
         })}
+        <p role="status" class="moved">
+          {moved}
+        </p>
         {chosen.stock === 0 && <p class="sold-out">Sold out</p>}
-        <button type="button" disabled={busy || chosen.stock === 0} onClick={buy}>
+        <button type="button" disabled={chosen.stock === 0} aria-disabled={busy || undefined} onClick={buy}>
           {busy ? "Adding…" : "Add to cart"}
         </button>
         <p role="status" class={note && !note.ok ? "note bad" : "note"}>
           {note?.message}
+          {note?.ok && (
+            <>
+              {" "}
+              <a href="/cart">Go to cart</a>
+            </>
+          )}
         </p>
         <table>
           <caption>Specification</caption>

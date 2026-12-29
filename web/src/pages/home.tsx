@@ -1,11 +1,12 @@
 import { DEPARTMENTS, useLoad, type List } from "../catalog";
 import { useSettled } from "../router";
-import { Loading, Message, Plates } from "./parts";
+import { Loading, Message, Plates, title } from "./parts";
 
 export function Home({ shop }: { shop: string }) {
   // Five: a lead plate of two rows and two rows of two beside it.
   const { data, error, retry } = useLoad<List>("products?category=clothing&per_page=5");
   useSettled(Boolean(data || error));
+  title(shop);
   return (
     <>
       <h1 class="hidden">{shop}</h1>

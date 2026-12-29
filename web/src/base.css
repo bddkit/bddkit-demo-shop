@@ -65,7 +65,7 @@ footer { border-top: 5px double var(--rule); margin-top: 28px; font-size: 0.875r
 .index nav { display: flex; flex-wrap: wrap; gap: 0 22px; }
 .index nav a { padding: 10px 0; text-decoration: none; border-bottom: 3px solid transparent; }
 .index nav a[aria-current] { border-bottom-color: var(--ink); }
-.masthead div a, .departments a, .sort a, .pages a, .message a { display: inline-block; min-height: 24px; }
+.masthead div a, .departments a, .sort a, .pages a, .message a, .note a { display: inline-block; min-height: 24px; }
 [role="search"] { display: flex; align-items: end; gap: 8px; flex: 0 1 26rem; }
 [role="search"] label { flex: 1; }
 
@@ -92,7 +92,7 @@ button {
   cursor: pointer;
 }
 button.secondary { background: var(--bg); color: var(--ink); }
-button:disabled { opacity: 0.6; cursor: default; }
+button:disabled, button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
 
 .message { border: 2px solid var(--rule); padding: 22px; }
 .message.bad { border-color: var(--bad); }
@@ -149,6 +149,7 @@ figcaption { font-style: italic; font-size: 0.875rem; margin-top: 14px; }
 .product button { width: 100%; }
 .note { margin: 8px 0; min-height: 1.5rem; }
 .note.bad { color: var(--bad); }
+.moved:empty { margin: 0; }
 table { width: 100%; border-collapse: collapse; border-top: 1px solid var(--rule); }
 caption { text-align: left; font-weight: 800; font-size: 1.1875rem; margin-bottom: 8px; }
 th, td { text-align: left; padding: 8px 8px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
@@ -174,6 +175,8 @@ td { font-variant-numeric: tabular-nums; }
 .cart .message, .checkout .message, .totals { margin-bottom: 14px; }
 .lines thead th { font-size: 0.875rem; }
 .lines .item > div { display: flex; gap: 14px; }
+/* A long name without a break wraps and does not widen the page. */
+.lines .item > div > div { min-width: 0; overflow-wrap: anywhere; }
 .lines .drawing { width: 5rem; flex: none; }
 .lines thead th:nth-child(3) { text-align: right; }
 .lines .item p { margin: 4px 0 0; }
@@ -182,6 +185,9 @@ td { font-variant-numeric: tabular-nums; }
 button.bad { border-color: var(--bad); color: var(--bad); }
 .button { display: flex; align-items: center; justify-content: center; min-height: 44px; background: var(--ink); color: var(--bg); font-weight: 700; text-decoration: none; }
 .totals td { text-align: right; }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 14px; }
+.top p { margin: 0; }
+.top .button { padding: 0 22px; }
 
 /* The orders: ruled rows, and the status in a ruled box. */
 .orders { border-top: 1px solid var(--rule); }
@@ -200,6 +206,8 @@ address { font-style: normal; }
 
 /* Only while the filters are open: closed ones must stay openable after a resize. */
 @media (min-width: 820px) {
+  /* The head of the table says it. */
+  .lines .quantity { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .filters[open] summary { display: none; }
 }
 

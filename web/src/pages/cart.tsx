@@ -1,11 +1,13 @@
 // The cart and the checkout: the lines, the amounts, the address and the order.
 
+import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { address, forgetAddress, loggedIn, logins, refused } from "../account";
 import { cart, change, dropped, refresh, short, type Cart as Held, type Line } from "../cart";
 import { price, shop } from "../catalog";
 import { COUNTRIES } from "../countries";
 import { Drawing } from "../drawing";
+import { path } from "../router";
 import type { Failure } from "../shop/client";
 import { DEMO, Field, Heading, input, Login, stay } from "./account";
 import { Loading, Message, title } from "./parts";
@@ -33,6 +35,23 @@ function Unread({ error, retry }: { error?: Failure; retry: () => void }) {
   );
 }
 
+/** What the last change of the cart did. */
+const said = signal("");
+
+/**
+ * Said, not shown: the line shows it. Outside the page, so that it stays when
+ * the last line takes the table away, and alone reads it, so that nothing else
+ * is drawn again.
+ */
+export function Said() {
+  useLayoutEffect(() => void (said.value = ""), [path.value]);
+  return (
+    <p role="status" class="hidden">
+      {said}
+    </p>
+  );
+}
+
 /** What names a line besides the product: the size and the colour that were chosen. */
 export const variant = ({ attributes: { size, color } }: Line) => [size, color].filter(Boolean);
 
@@ -41,12 +60,22 @@ function Lines({ items }: { items: Line[] }) {
   const [note, setNote] = useState("");
   const set = async (sku: string, quantity: number) => {
     setNote("");
+    said.value = "";
+    const at = items.findIndex((line) => line.sku === sku);
+    const label = [items[at]!.name, ...variant(items[at]!)].join(", ");
     if (!quantity) setBusy(sku);
     const failure = await change(sku, quantity).catch(() => true);
     setBusy(undefined);
     if (failure) setNote("We could not change your cart. Check what it holds and try again.");
-    // The pressed button left with its line.
-    else if (!quantity) {
+    else if (quantity) said.value = `Quantity of ${label} is now ${quantity}.`;
+    else {
+      said.value = `${label} was removed from your cart.`;
+      // The pressed button left with its line. The line that took its place
+      // takes the focus, and the page stays where it is.
+      // Read now: another line may have left while this one was on its way.
+      const left = cart.value?.items ?? [];
+      const next = left[at] ?? left.at(-1);
+      if (next) return document.getElementById(`item-${next.sku}`)?.focus({ preventScroll: true });
       // The heading of a page that was loaded, not moved to, takes no focus by itself.
       const heading = document.querySelector<HTMLElement>("main h1");
       // The reader may have left while the line was on its way out.
@@ -79,15 +108,15 @@ function Lines({ items }: { items: Line[] }) {
                   <div>
                     <Drawing slug={line.slug} name={line.name} attributes={line.attributes} />
                     <div>
-                      <a href={`/product/${line.slug}?sku=${encodeURIComponent(line.sku)}`}>{line.name}</a>
+                      <a id={`item-${line.sku}`} href={`/product/${line.slug}?sku=${encodeURIComponent(line.sku)}`}>{line.name}</a>
                       <p class="line">{variant(line).join(", ")}</p>
                       {isShort && <p class="sold-out">Not enough in stock</p>}
                     </div>
                   </div>
                 </td>
                 <td>
-                  <label class="hidden" for={`quantity-${line.sku}`}>
-                    Quantity of {label}
+                  <label class="quantity" for={`quantity-${line.sku}`}>
+                    Quantity<span class="hidden"> of {label}</span>
                   </label>
                   <select id={`quantity-${line.sku}`} value={String(line.quantity)} onChange={(event) => void set(line.sku, Number(event.currentTarget.value))}>
                     {Array.from({ length: 10 }, (_, index) => (
@@ -169,10 +198,22 @@ export function DroppedNote() {
   );
 }
 
+/** From this many lines on, the total and the way on are also above them. */
+const LONG_CART = 4;
+
+const CheckOut = () => (
+  <a class="button" href={loggedIn.value === false ? "/login?next=%2Fcheckout" : "/checkout"}>
+    Check out
+  </a>
+);
+
 export function Cart() {
   const { held, error, retry } = useCart();
   // Read once: the note goes when its cart is left.
   useEffect(() => () => void (dropped.value = []), []);
+  // Kept until the page is left: taking it away would move the lines up.
+  const long = useRef(false);
+  long.current ||= (held?.items.length ?? 0) >= LONG_CART;
   return (
     <div class="cart">
       <Heading>Cart</Heading>
@@ -182,11 +223,17 @@ export function Cart() {
         <Empty />
       ) : (
         <>
+          {long.current && (
+            <div class="top">
+              <p>
+                Total <span class="price">{price(held.total_cents)}</span>
+              </p>
+              <CheckOut />
+            </div>
+          )}
           <Lines items={held.items} />
           <Totals held={held} />
-          <a class="button" href={loggedIn.value === false ? "/login?next=%2Fcheckout" : "/checkout"}>
-            Check out
-          </a>
+          <CheckOut />
         </>
       )}
     </div>

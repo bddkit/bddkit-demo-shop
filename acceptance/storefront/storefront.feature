@@ -33,6 +33,24 @@ Feature: The storefront
       | phone-light   |
       | phone-dark    |
 
+  Scenario: A page keeps its title when the header has drawn itself
+    The session and the cart arrive after the page, and the header is drawn again.
+
+    Given I use "desktop-light" browser
+    When I am on "/register"
+    Then the header says "Log in"
+    And the page title should be "Create an account - bddkit demo shop"
+    When I am on "/confirm"
+    Then the header says "Log in"
+    And the page title should be "Check your letters - bddkit demo shop"
+    When I put the product "zephyr-handbook" into the cart
+    Then the header says "Cart (1)"
+    And the page title should be "Zephyr Handbook - bddkit demo shop"
+    When I reload the page
+    Then the header says "Cart (1)"
+    And the page says "SKU"
+    And the page title should be "Zephyr Handbook - bddkit demo shop"
+
   Scenario Outline: A deep link survives a reload, <browser>
     Given I use "<browser>" browser
     And I am on "/"
