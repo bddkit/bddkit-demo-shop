@@ -17,3 +17,9 @@ Feature: Forced colour steps
 
     When I execute the script "const s = getComputedStyle(document.querySelector('<<selector>>')); return s.borderStyle + ' ' + s.borderWidth"
     Then variable "script_result" should be equal to "solid 1px"
+
+  Scenario: each plate has a rule of its own in forced colours
+    The rules between plates are a background colour, which forced colours replace.
+
+    When I execute the script "const s = getComputedStyle(document.querySelector('.plate')); return s.outlineStyle + ' ' + s.outlineWidth"
+    Then variable "script_result" should be equal to "solid 1px"

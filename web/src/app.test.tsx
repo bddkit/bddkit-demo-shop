@@ -368,3 +368,17 @@ test("registration asks for a password of 8 characters, login does not", async (
   expect(login.root.querySelector<HTMLInputElement>("#password")!.getAttribute("minlength")).toBeNull();
   login.close();
 });
+
+test("a profile that cannot be read can still be logged out of", async () => {
+  answer = () => refusal(503, "vault_unavailable");
+  const store = await sessions();
+  const key = await crypto.subtle.generateKey({ name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  await store.set("session", { id: "s1", key, expiresAt: Date.now() + 60_000, owner: "o1" });
+  loggedIn.value = true;
+  const page = await show("/account");
+  await page.has("We could not read your account");
+  await act(() => [...page.root.querySelectorAll<HTMLButtonElement>("main button")].find((one) => one.textContent === "Log out")!.click());
+  await page.has("You are logged out.");
+  page.close();
+  loggedIn.value = undefined;
+});

@@ -69,7 +69,7 @@ function List() {
     cancelled = false;
   }, []);
   return (
-    <div class="cart">
+    <div class="cart history">
       <Heading>Your orders</Heading>
       <div role="status">
         {said && (
