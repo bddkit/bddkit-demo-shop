@@ -1,6 +1,59 @@
 # bddkit demo shop
 
-A small shop that shows what one [bddkit](https://github.com/bddkit/bddkit) scenario can cover: an HTTP API, the letter it sends, and, in separate files, its database and Vault. The shop is an ordinary Rust service (axum, SeaORM, Postgres, Vault transit) with no hooks for tests. The shop has a read-only product catalog, a cart for guests and customers, registration with email confirmation, SRP-6a login and Hawk-signed sessions. A customer orders the cart, and the shop creates a payment at a payment provider of its own, which takes test cards. Its [storefront](#storefront) in Preact covers the way from the catalog to the paid order.
+A small shop that shows what one [bddkit](https://github.com/bddkit/bddkit) scenario can cover: an HTTP API, the letter it sends, and, in separate files, its database and Vault. The shop is an ordinary Rust service (axum, SeaORM, Postgres, Vault transit) with no hooks for tests. The shop has a read-only product catalog, a cart for guests and customers, registration with email confirmation, SRP-6a login and Hawk-signed sessions. A customer orders the cart, and the shop creates a payment at a payment provider of its own, which takes test cards. Its [storefront](#storefront) in Preact covers the way from the catalog to the paid order, and the same scenario file runs [through the API and by clicks](#the-same-scenario-in-two-ways).
+
+## Watch the purchase
+
+A bddkit scenario buys a book by clicks: a guest's cart, registration with the code from the letter, login, checkout, the card at the payment provider and the paid order. Notes on the page say what happens out of sight. [Record the video](#record-the-video) makes it on your own stand.
+
+## Storefront
+
+The pages are in [`web/`](web/): Preact and TypeScript, built with Vite, with a router of its own. The image builds them and the shop serves them from the folder in `SHOP_WEB_DIR`. A path outside `/api`, `/webhooks` and `/healthz` returns the page with 200, so a deep link survives a reload; an unknown address shows a page that says so. Without the setting the shop has no pages. The page runs its own scripts and styles only (`Content-Security-Policy`).
+
+A guest browses with them: the home page, a page for each department, search by name or SKU, and a page for each product. The filters, the sorting and the page of a list are in its address. Product pictures are the shop's own line drawings, and the two fonts are served from [`web/src/fonts/`](web/src/fonts/); their licences are in [`web/public/`](web/public/) and ship with the pages. A visitor registers, types the code from the letter, logs in, sees the profile with the customer number and logs out; all tabs follow. A visitor fills a cart, checks out, pays at the provider and follows the order, which changes on the page by itself; an order that is not paid yet can be cancelled.
+
+[`web/src/shop/`](web/src/shop/) is how the pages talk to the shop. The SRP client keeps the password in the page, refuses a shop that does not prove it knows the key, and stores the session key in IndexedDB as a `CryptoKey` that cannot be exported. A session is shared by all tabs. Requests are signed with Hawk, their time taken from the `Date` header of the shop's answers. The vectors of its tests are held to the shop's own code by tests in [`src/login.rs`](src/login.rs) and [`src/sessions.rs`](src/sessions.rs).
+
+## Run it
+
+You need:
+
+- git, curl and Docker with Compose v2;
+- Linux or macOS on x86_64 or arm64 (the commands do not work on native Windows);
+- the ports 8080, 8081, 8025, 8200 and 5432 free on 127.0.0.1, 443 for [HTTPS](#https-on-local-names) and 4444 for the [browser](#browser-suite).
+
+Rust is not needed for this part: the shop is compiled inside Docker, so the first start takes several minutes.
+
+```sh
+git clone https://github.com/bddkit/bddkit-demo-shop
+cd bddkit-demo-shop
+docker compose up --wait
+acceptance/install-bddkit.sh
+export PATH="$HOME/.local/bin:$PATH"
+bddkit run --config acceptance/bddkit.yaml
+```
+
+A green run ends with `failed: 0` and exit code 0.
+
+[`acceptance/install-bddkit.sh`](acceptance/install-bddkit.sh) installs bddkit 0.8.2 into `~/.local/bin`, replacing a `bddkit` that is already there, and the plugins `api` 0.3.0, `db` 0.1.1, `vault` 0.2.1, `exec` 0.5.0, `script` 0.2.1 and `browser` 0.4.5 for your user. It also downloads [axe-core](https://github.com/dequelabs/axe-core) 4.14.1 to `acceptance/axe.min.js`, for the storefront suite, and checks its checksum. In a terminal, bddkit may ask once after a run whether to send anonymous usage counts. Either answer works.
+
+To check the configuration and probe the stand without running the scenarios:
+
+```sh
+bddkit doctor --config acceptance/bddkit.yaml --live
+```
+
+## Record the video
+
+With the stand's [requirements, clone and install](#run-it) in place, this writes `acceptance/video/purchase.mp4`:
+
+```sh
+acceptance/video/record.sh
+```
+
+The first run downloads the browser and recorder images. The steps and notes are in [`acceptance/video/purchase.feature`](acceptance/video/purchase.feature). The recording leaves the browser with one session: run `docker compose --profile browser up --wait` before the storefront suite.
+
+## The same scenario in two ways
 
 The purchase, from [`acceptance/shop/purchase.feature`](acceptance/shop/purchase.feature):
 
@@ -26,51 +79,31 @@ The steps are Gherkin step templates from [`acceptance/steps/`](acceptance/steps
 
 The other scenarios in [`acceptance/shop/`](acceptance/shop/) cover the catalog, the cart, accounts, sessions, orders and cancelling, for example [onboarding](acceptance/shop/onboarding.feature). The browser suite runs onboarding and the purchase as well, from the same files, by clicks. The files in [`acceptance/internals/`](acceptance/internals/) check what the database holds, that personal data is stored as Vault ciphertexts, how the payment provider and the webhook behave, and what the Vault policies allow and deny.
 
-## Run it
+Each suite has its own template for a step such as `the customer logs in`. Through the API, [`acceptance/steps/api/login.feature`](acceptance/steps/api/login.feature) logs in by SRP and keeps the Hawk key. In the browser, [`acceptance/steps/browser/account.feature`](acceptance/steps/browser/account.feature) types the password and presses the button:
 
-You need:
+```gherkin
+  @imports(customer_email,customer_password)
+  Scenario: the customer logs in
+    The address is already in the form that follows the confirmation.
 
-- git, curl and Docker with Compose v2;
-- Linux or macOS on x86_64 or arm64 (the commands do not work on native Windows);
-- the ports 8080, 8081, 8025, 8200 and 5432 free on 127.0.0.1, 443 for [HTTPS](#https-on-local-names) and 4444 for the [browser](#storefront).
-
-Rust is not needed for this part: the shop is compiled inside Docker, so the first start takes several minutes.
-
-```sh
-git clone https://github.com/bddkit/bddkit-demo-shop
-cd bddkit-demo-shop
-docker compose up --wait
-acceptance/install-bddkit.sh
-export PATH="$HOME/.local/bin:$PATH"
-bddkit run --config acceptance/bddkit.yaml
+    Then the "Email" field should contain "<<customer_email>>"
+    When I fill in "Password" with "<<customer_password>>"
+    And I press "Log in"
+    Then the page says "Customer number"
 ```
 
-A green run ends with `failed: 0` and exit code 0.
+`bddkit run --config acceptance/bddkit.yaml` loads the templates in `api/` and `bddkit run --config acceptance/storefront/bddkit.yaml` those in `browser/`, for the same scenario file.
 
-[`acceptance/install-bddkit.sh`](acceptance/install-bddkit.sh) installs bddkit 0.8.2 into `~/.local/bin`, replacing a `bddkit` that is already there, and the plugins `api` 0.3.0, `db` 0.1.1, `vault` 0.2.1, `exec` 0.5.0, `script` 0.2.1 and `browser` 0.4.5 for your user. It also downloads [axe-core](https://github.com/dequelabs/axe-core) 4.14.1 to `acceptance/axe.min.js`, for the storefront suite, and checks its checksum. In a terminal, bddkit may ask once after a run whether to send anonymous usage counts. Either answer works.
+## Browser suite
 
-To check the configuration and probe the stand without running the scenarios:
+[`acceptance/storefront/`](acceptance/storefront/) opens the pages in a real browser at desktop and phone width, in the light and the dark theme, and checks each with [axe-core](https://github.com/dequelabs/axe-core) for WCAG 2 A and AA. The test puts axe-core into the page; the shop never ships it. [`contrast.feature`](acceptance/storefront/contrast.feature) looks at what axe-core does not: a browser with forced colours, as a contrast theme gives them. The browser runs in the stand and reaches the shop over HTTPS through the proxy:
 
 ```sh
-bddkit doctor --config acceptance/bddkit.yaml --live
+docker compose --profile browser up --wait
+bddkit run --config acceptance/storefront/bddkit.yaml
 ```
 
-## The stand
-
-[`compose.yaml`](compose.yaml) starts these services. The ports are on 127.0.0.1.
-
-| Service | Port | What it is |
-| --- | --- | --- |
-| `shop` | 8080 | the shop's pages and API, and the payment webhook |
-| `payment-provider` | 8081 | the payment provider of the stand, with test cards |
-| `postgres` | 5432 | the database, on tmpfs |
-| `vault` | 8200 | Vault in dev mode: the keys of personal data and the payment secrets |
-| `mailpit` | 8025 | takes the shop's letters and shows them |
-| `proxy` | 443 | HTTPS in front of the shop and the provider, only with the `https` or `browser` profile |
-| `browser` | 4444 | Selenium with Chromium, only with the `browser` profile |
-| `video` | | films the browser, only with the `video` profile |
-| `migrate` | | runs once: migrations and the seed |
-| `vault-init` | | runs once: keys, secrets, policies and AppRoles |
+The first start downloads the browser image.
 
 ## HTTPS on local names
 
@@ -120,44 +153,22 @@ Firefox keeps its own list too: Settings, Privacy & Security, Certificates, View
 
 The API suites do not use the proxy: they stay on plain HTTP.
 
-## Storefront
+## The stand
 
-The pages are in [`web/`](web/): Preact and TypeScript, built with Vite, with a router of its own. The image builds them and the shop serves them from the folder in `SHOP_WEB_DIR`. A path outside `/api`, `/webhooks` and `/healthz` returns the page with 200, so a deep link survives a reload; an unknown address shows a page that says so. Without the setting the shop has no pages. The page runs its own scripts and styles only (`Content-Security-Policy`).
+[`compose.yaml`](compose.yaml) starts these services. The ports are on 127.0.0.1.
 
-A guest browses with them: the home page, a page for each department, search by name or SKU, and a page for each product. The filters, the sorting and the page of a list are in its address. Product pictures are the shop's own line drawings, and the two fonts are served from [`web/src/fonts/`](web/src/fonts/); their licences are in [`web/public/`](web/public/) and ship with the pages. A visitor registers, types the code from the letter, logs in, sees the profile with the customer number and logs out; all tabs follow. A visitor fills a cart, checks out, pays at the provider and follows the order, which changes on the page by itself; an order that is not paid yet can be cancelled.
-
-[`web/src/shop/`](web/src/shop/) is how the pages talk to the shop. The SRP client keeps the password in the page, refuses a shop that does not prove it knows the key, and stores the session key in IndexedDB as a `CryptoKey` that cannot be exported. A session is shared by all tabs. Requests are signed with Hawk, their time taken from the `Date` header of the shop's answers. The vectors of its tests are held to the shop's own code by tests in [`src/login.rs`](src/login.rs) and [`src/sessions.rs`](src/sessions.rs). With the stand up, this runs 1,000 logins and as many wrong passwords:
-
-```sh
-cd web
-npm ci
-SHOP_URL=http://127.0.0.1:8080 npm test -- stand
-```
-
-[`acceptance/storefront/`](acceptance/storefront/) opens the pages in a real browser at desktop and phone width, in the light and the dark theme, and checks each with [axe-core](https://github.com/dequelabs/axe-core) for WCAG 2 A and AA. The test puts axe-core into the page; the shop never ships it. [`contrast.feature`](acceptance/storefront/contrast.feature) looks at what axe-core does not: a browser with forced colours, as a contrast theme gives them. The browser runs in the stand and reaches the shop over HTTPS through the proxy:
-
-```sh
-docker compose --profile browser up --wait
-bddkit run --config acceptance/storefront/bddkit.yaml
-```
-
-The first start downloads the browser image. The `video` profile adds a recorder that writes into the volume `videos`. It films one session slot, so give the browser only one; it then writes one file for each session:
-
-```sh
-BROWSER_SESSIONS=1 docker compose --profile browser --profile video up --wait
-```
-
-A filmed run can use only one of the four browsers. The storefront suite above holds all four at once, so it waits for a slot and fails on such a stand.
-
-To work on the pages (Node 22):
-
-```sh
-cd web
-npm ci
-npm run typecheck
-npm test
-npm run build
-```
+| Service | Port | What it is |
+| --- | --- | --- |
+| `shop` | 8080 | the shop's pages and API, and the payment webhook |
+| `payment-provider` | 8081 | the payment provider of the stand, with test cards |
+| `postgres` | 5432 | the database, on tmpfs |
+| `vault` | 8200 | Vault in dev mode: the keys of personal data and the payment secrets |
+| `mailpit` | 8025 | takes the shop's letters and shows them |
+| `proxy` | 443 | HTTPS in front of the shop and the provider, only with the `https` or `browser` profile |
+| `browser` | 4444 | Selenium with Chromium, only with the `browser` profile |
+| `video` | | films the browser, only with the `video` profile, for the [video](#record-the-video) |
+| `migrate` | | runs once: migrations and the seed |
+| `vault-init` | | runs once: keys, secrets, policies and AppRoles |
 
 ## Maintenance suite
 
@@ -178,7 +189,7 @@ docker compose unpause payment-provider
 
 ## Storefront maintenance suite
 
-[`acceptance/storefront-maintenance/`](acceptance/storefront-maintenance/) shows what a customer sees in the browser while something behind the shop is down: the account pages and a payment that arrives while Vault does not answer, a checkout and the provider's page while the provider does not, and the checkout after a restart of the shop. It needs the browser of the [storefront](#storefront) suite:
+[`acceptance/storefront-maintenance/`](acceptance/storefront-maintenance/) shows what a customer sees in the browser while something behind the shop is down: the account pages and a payment that arrives while Vault does not answer, a checkout and the provider's page while the provider does not, and the checkout after a restart of the shop. It needs the browser of the [browser suite](#browser-suite):
 
 ```sh
 docker compose --profile browser up --wait
@@ -230,6 +241,26 @@ The API takes and returns JSON. An error has the form `{"error": {"code": "…",
 A code lives 15 minutes and allows 5 attempts, a started login lives 60 seconds, a session 30 minutes, an order waits 15 minutes for its payment and then expires. These values and the addresses of the services are environment variables of the `shop` service in [`compose.yaml`](compose.yaml). [`src/config.rs`](src/config.rs) reads them.
 
 If the provider refuses to close the payment of an order past its deadline, the shop asks for the payment: a paid one makes the order paid and sends the letter, with the checks of `payment.paid`, so an order whose webhook never arrived is not left waiting.
+
+## Work on the pages
+
+To work on the pages (Node 22):
+
+```sh
+cd web
+npm ci
+npm run typecheck
+npm test
+npm run build
+```
+
+With the stand up, this runs 1,000 logins and as many wrong passwords:
+
+```sh
+cd web
+npm ci
+SHOP_URL=http://127.0.0.1:8080 npm test -- stand
+```
 
 ## Payment provider
 
@@ -334,6 +365,11 @@ These are deliberate for a demo.
 - `shop pii rewrap` can miss a registration or a checkout that encrypted before a key rotation and stored its row after the command had passed it. Before older key versions are forbidden, run the command again once the requests that started before the rotation have finished.
 - Unconfirmed logins, sessions and nonces live in the memory of the shop. It runs as one instance, and a restart logs everyone out.
 - Vault runs in dev mode with a fixed root token and fixed AppRole credentials, and Postgres runs on tmpfs. All ports are bound to 127.0.0.1. The CA key stays in the `proxy-ca` volume.
+- The storefront is in English only, and there is no automatic login after the address is confirmed.
+- A login is shared by all tabs of a browser. A browser that refuses IndexedDB can read the shop and cannot log in.
+- An order is named by its UUID, and the letters are short plain text.
+- The order page asks for the whole order every 2 seconds until it is final, and Vault decrypts the address each time.
+- The storefront is tested in Chromium only, and with axe-core. It has not been checked in Firefox or WebKit, on a real phone or with a screen reader.
 - The shop and its calls to Vault use plain HTTP; HTTPS ends at the proxy of the local stand. Letters go over SMTP without TLS or authentication.
 - Letters are not retried. A registration succeeds even if its letter is lost; `resend-code` sends another. A lost letter of a paid order is never sent again.
 - The SRP implementation is the crate `srp`, pinned at the pre-release `0.7.0-rc.3`. It has had no independent security audit.
