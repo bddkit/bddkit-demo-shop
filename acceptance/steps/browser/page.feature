@@ -44,3 +44,36 @@ Feature: Page steps
     # A failed comparison keeps no picture by itself.
     And I take a screenshot
     Then variable "script_result" should be equal to "none"
+
+  Scenario: the page has not jumped while it loaded
+    The browser's own measure of layout shift since the page was opened, all shifts counted. 0.1 and more is a jump.
+
+    When I execute the script "return new Promise(done => { let sum = 0; new PerformanceObserver(list => list.getEntries().forEach(e => sum += e.value)).observe({type: 'layout-shift', buffered: true}); setTimeout(() => done(sum < 0.1 ? 'still' : 'shifted by ' + sum.toFixed(3)), 200); })"
+    # A failed comparison keeps no picture by itself.
+    And I take a screenshot
+    Then variable "script_result" should be equal to "still"
+
+  Scenario: the shop's files are compressed and its assets are kept, and the API is neither
+    Asks for them from the page, as a browser does.
+
+    When I execute the script:
+      """
+      const ask = async (url) => {
+        const r = await fetch(url, {cache: 'no-store'});
+        return [r.status, r.headers.get('content-encoding') ?? 'plain', r.headers.get('cache-control') ?? 'none'].join(' ');
+      };
+      return Promise.all([
+        ask(document.querySelector('script[type=module]').src),
+        ask(document.querySelector('link[rel=stylesheet]').href),
+        ask('/'),
+        ask('/assets/no-such-file.js'),
+        ask('/api/v1/products'),
+      ]).then(answers => answers.join(', '));
+      """
+    Then variable "script_result" should be equal to "200 gzip public, max-age=31536000, immutable, 200 gzip public, max-age=31536000, immutable, 200 gzip no-cache, 404 plain no-cache, 200 plain none"
+
+  Scenario: the tab has an icon
+    The page names it, and the shop serves it as a picture.
+
+    When I execute the script "const link = document.querySelector('link[rel=icon]'); return link ? fetch(link.href).then(r => r.status + ' ' + r.headers.get('content-type')) : 'no icon'"
+    Then variable "script_result" should be equal to "200 image/svg+xml"

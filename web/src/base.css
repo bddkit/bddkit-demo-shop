@@ -65,6 +65,9 @@ header { border-bottom: 5px double var(--rule); }
 footer { border-top: 5px double var(--rule); margin-top: 28px; font-size: 0.875rem; color: var(--mute); }
 .masthead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 14px; }
 .masthead div { display: flex; gap: 22px; }
+/* The place of the account link until the session is known, as wide as "Log in": "Your account"
+   would wrap the row on a wide phone. Drawn, not written: the header says neither yet. */
+.account-place:empty::before { content: "Log in"; visibility: hidden; }
 .name { font-size: clamp(1.75rem, 4.5vw, 3.5rem); text-decoration: none; }
 .index { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 14px; margin-top: 8px; }
 .index nav { display: flex; flex-wrap: wrap; gap: 0 22px; }
@@ -125,6 +128,8 @@ button:disabled, button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 8px; margin: auto 0 0; padding-top: 8px; border-top: 1px dotted var(--rule); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .foot .price { font-size: 1rem; }
 .plate.empty { min-height: 20rem; }
+/* Unseen until the page is there: a footer that nobody sees does not jump. */
+body:has([aria-busy="true"]) footer { visibility: hidden; }
 .lead > :first-child { grid-row: span 2; }
 .lead > :first-child .drawing { flex: 1; max-width: 24rem; margin: 0 auto; }
 /* The last row is filled. A lead plate of two rows takes care of its own grid. */
