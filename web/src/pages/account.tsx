@@ -279,5 +279,6 @@ function Profile() {
 export function Account() {
   if (loggedIn.value) return <Profile key={logins.value} />;
   if (loggedIn.value === false) return <Login query="?next=%2Faccount" next="/account" />;
+  title("Your account");
   return <Loading plates={1} />;
 }

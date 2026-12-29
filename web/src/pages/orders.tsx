@@ -11,7 +11,7 @@ import type { Failure } from "../shop/client";
 import { Heading, Login } from "./account";
 import { Amounts, variant } from "./cart";
 import type { Line } from "../cart";
-import { Loading, Message } from "./parts";
+import { Loading, Message, title } from "./parts";
 
 const STATUS = { awaiting_payment: "Awaiting payment", paid: "Paid", cancelled: "Cancelled", expired: "Expired" };
 
@@ -38,9 +38,10 @@ const Status = ({ of }: { of: Order["status"] }) => <span class={`status ${of}`}
 let cancelled = false;
 
 /** A guest gets the login form at the same address. */
-function Mine({ at, children }: { at: string; children: ComponentChildren }) {
+function Mine({ at, name, children }: { at: string; name: string; children: ComponentChildren }) {
   if (loggedIn.value) return <Fragment key={logins.value}>{children}</Fragment>;
   if (loggedIn.value === false) return <Login query={`?next=${encodeURIComponent(at)}`} next={at} />;
+  title(name);
   return <Loading plates={1} />;
 }
 
@@ -105,7 +106,7 @@ function List() {
 }
 
 export const Orders = () => (
-  <Mine at="/orders">
+  <Mine at="/orders" name="Your orders">
     <List />
   </Mine>
 );
@@ -361,7 +362,7 @@ function One({ id }: { id: string }) {
 }
 
 export const OrderPage = ({ id }: { id: string }) => (
-  <Mine at={`/orders/${encodeURIComponent(id)}`}>
+  <Mine at={`/orders/${encodeURIComponent(id)}`} name="Your order">
     <One id={id} />
   </Mine>
 );

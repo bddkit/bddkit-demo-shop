@@ -44,7 +44,7 @@ Space steps: 4, 8, 14, 22, 28px. The sheet is at most 1240px wide with 28px side
 - **Plate:** drawing, name, one line, then item number and price on one baseline. The whole plate links to the product; the link text is the product name. Hover and focus thicken the border to 2px. A sold-out plate says "Sold out" in `--bad` and stays a link.
 - **Plate grid:** shared borders, three columns, two below 820px. A lead plate may span two rows. The last row is always filled: the last plate spans what is left.
 - **Figure:** large drawing in a ruled box with an italic caption naming the item number and the colour shown.
-- **Button:** full width in a form, at least 44px high. Primary is filled; secondary is a 1px border; a destructive action is secondary with `--bad` text. A busy button keeps its width, is disabled and says what it is doing ("Adding…").
+- **Button:** full width in a form, at least 44px high. Primary is filled; secondary is a 1px border; a destructive action is secondary with `--bad` text. A busy button keeps its width, is disabled and says what it is doing ("Adding…"). "Add to cart", which stays on its page, is only marked disabled (`aria-disabled`), so that it keeps the focus.
 - **Field:** visible label above, 1px border, 44px high. An error is a line in `--bad` below the field, tied to it with `aria-describedby`; typed text is kept. What the browser checks by itself (a required field, an email address) is told by the browser's own message.
 - **Choice (size, colour):** joined boxes backed by radio buttons. Selected is filled. Sold out is struck through, disabled, and says "sold out".
 - **Message:** a ruled box, 2px border in `--bad` or `--rule`, a short heading and the next step. No toast, no modal.
@@ -52,6 +52,7 @@ Space steps: 4, 8, 14, 22, 28px. The sheet is at most 1240px wide with 28px side
 - **Status:** plain words ("Awaiting payment", "Paid", "Cancelled", "Expired") in a ruled box; "Paid" in `--good`.
 - **Loading:** ruled empty plates of the final size, with "Loading" as text.
 - **Focus:** 3px `--ink` outline, 2px offset, on every interactive element.
+- **Page title:** every page names itself in the tab's title, as "<name> - bddkit demo shop", also while it loads and when it failed. The home page is the shop's name alone.
 - **A move to another page** (a link, Back, another page of a list) puts the focus on the page's heading, without an outline. A link starts at the top; Back returns to the place the reader left. Filters and sorting leave focus and scroll where they are; from a later page of a list they also go back to the first page, which is a move.
 - **Motion:** none beyond a 150ms border change on hover. A status that changes by itself is announced through `aria-live="polite"`.
 
@@ -86,7 +87,7 @@ One SVG drawing per kind of product, 20 in all: projector, tablet, monitor, lapt
 - **Home:** page title and one shopkeeper sentence for the featured shelf, then the plate grid with a lead plate, then the four departments as a ruled list with what each holds. No hero banner. The featured shelf is the first five garments by name. Its title is styled as the page title; the level-one heading is the shop's name, hidden from view because the masthead shows it.
 - **Category and search:** page title with the count, filters as a ruled column on the left (a disclosure above the grid on a phone), sorting above the grid, plates, pages below. Nothing found says so and offers to clear the filters. A filter is a select with "Any", the price range is two number fields, and "Show results" applies them all at once. Sorting and pages are links. Search has the price range only, since the other filters belong to a department. 18 plates a page fill two and three columns.
 - **Item number:** the SKU of the variant that the drawing shows: the one searched by SKU, else the best match of the filters that is in stock, else a sold-out match, which the plate marks "Sold out"; without filters, the first in stock by size.
-- **Product:** figure on the left three fifths; name, description, price, choices, "Add to cart", specification table with the SKU on the right. On a phone the figure comes first. Unknown product and unavailable catalog are messages with a link home.
+- **Product:** figure on the left three fifths; name, description, price, choices, "Add to cart", specification table with the SKU on the right. When a picked size or colour changes the other one, a line below the choices says what changed and why. After an item is added, the message below the button links to the cart. On a phone the figure comes first. Unknown product and unavailable catalog are messages with a link home.
 
 ### Account pages (#53)
 
@@ -96,7 +97,7 @@ The profile is a table. Where a page needs a login, the form takes its place at 
 
 ### Cart and checkout (#54)
 
-Cart is a table: small drawing, name and variant, quantity, line total, "Remove". The quantity is a select of 1 to 10, the most a cart takes of one item. A change applies at once. Below the table come goods, delivery, total, VAT included, how much is missing to free delivery, and "Check out". An empty cart says so and links home.
+Cart is a table: small drawing, name and variant, quantity, line total, "Remove". The quantity is a select of 1 to 10, the most a cart takes of one item. A change applies at once, and a screen reader is told of it; the line itself shows it. On a phone the select has its label, "Quantity". "Remove" leaves the page where it is, tells a screen reader what was removed and moves the focus to the name of the next line, or of the one before; there is no undo. A name with no place to break wraps. A cart of four lines or more has the total and "Check out" above the table as well, and keeps them until the page is left. Below the table come goods, delivery, total, VAT included, how much is missing to free delivery, and "Check out". An empty cart says so and links home.
 
 Checkout is the address form, then "Your items" (a ruled row for each line with quantity, name, variant and line total) with an "Edit cart" link, then the same totals, with the demo line above "Place order and pay". The country is a select of country names; the two letters of ISO 3166-1 are sent and kept. A guest gets the login form at the same address. A button that sent an order stays busy until the page is left.
 

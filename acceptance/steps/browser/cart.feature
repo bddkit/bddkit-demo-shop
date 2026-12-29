@@ -8,6 +8,34 @@ Feature: Cart and checkout steps
     When I press "Add to cart"
     Then the page says "In your cart"
 
+  Scenario: the shop announces "{text:text}"
+    Waits for the text in the region that a screen reader hears and the eye does not see.
+
+    Given I expect the next assertion to pass within "10" seconds
+    Then the "main + [role=status]" element should contain "<<text>>"
+
+  Scenario: the quantity has its label on a phone
+    A wide page has the head of the table instead.
+
+    When I execute the script "const shown = document.querySelector('main .lines label').getBoundingClientRect().width > 20; return shown === window.innerWidth < 820 ? 'right' : 'label shown: ' + shown"
+    Then variable "script_result" should be equal to "right"
+
+  Scenario: a cart line gets a name with no place to break
+    The seeded names all have spaces.
+
+    When I execute the script "document.querySelector('main .lines .item a').textContent = 'W'.repeat(80)"
+
+  Scenario: I remove a line from the middle of the cart
+    Scrolls to its button first, and keeps where that was.
+
+    When I execute the script "const button = document.querySelectorAll('main .lines tbody button')[24]; button.scrollIntoView({block: 'center'}); window.was = Math.round(scrollY); button.click()"
+
+  Scenario: the page stayed where it was, with the focus on the next line
+    Reads once, after the shop has said what it did.
+
+    When I execute the script "const at = Math.round(scrollY); return at > 0 && at === window.was && document.activeElement.matches('main .lines .item a') ? 'stayed' : 'from ' + window.was + ' to ' + at + ', focus on ' + document.activeElement.tagName"
+    Then variable "script_result" should be equal to "stayed"
+
   Scenario: the customer fills in the delivery address
     Types the address into the checkout form.
 

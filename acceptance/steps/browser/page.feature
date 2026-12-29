@@ -14,6 +14,12 @@ Feature: Page steps
     Given I expect the next assertion to pass within "10" seconds
     Then the "main h1" element should contain "<<heading>>"
 
+  Scenario: the header says "{text:text}"
+    Waits for the header to say it: the account and the number beside "Cart" arrive after the page.
+
+    Given I expect the next assertion to pass within "10" seconds
+    Then the "header" element should contain "<<text>>"
+
   Scenario: the page fits the window
     Nothing sticks out to the side.
 

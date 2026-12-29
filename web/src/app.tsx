@@ -3,11 +3,11 @@ import { loggedIn, watch } from "./account";
 import { count, forget, refresh } from "./cart";
 import { DEPARTMENTS, shop } from "./catalog";
 import { Account, Confirm, Login, Register, SessionNote } from "./pages/account";
-import { Cart, Checkout, DroppedNote } from "./pages/cart";
+import { Cart, Checkout, DroppedNote, Said } from "./pages/cart";
 import { Home } from "./pages/home";
 import { Listing } from "./pages/list";
 import { OrderPage, Orders } from "./pages/orders";
-import { NotFound, SHOP, title } from "./pages/parts";
+import { NotFound, SHOP } from "./pages/parts";
 import { ProductPage } from "./pages/product";
 import { navigate, path, search } from "./router";
 
@@ -26,8 +26,6 @@ function Page({ at, query }: { at: string; query: string }) {
   const category = under("/category/", at);
   const product = under("/product/", at);
   const order = under("/orders/", at);
-  // Each page sets its title once it knows its name.
-  title(SHOP);
   if (at === "/") return <Home shop={SHOP} />;
   if (at === "/cart") return <Cart />;
   if (at === "/checkout") return <Checkout />;
@@ -96,6 +94,7 @@ export function App() {
         <DroppedNote />
         <Page at={path.value} query={search.value} />
       </main>
+      <Said />
       <footer class="sheet">
         <p>This is a demo shop: nothing is shipped and no money moves. It is the test target of bddkit.</p>
       </footer>

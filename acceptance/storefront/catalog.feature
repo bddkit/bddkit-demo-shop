@@ -91,6 +91,7 @@ Feature: Catalog and product pages
     And the page has no accessibility violations
     When I choose "XL"
     Then the choice "XL black" is chosen
+    And the page says "We have no XL in blue. The colour is now black."
     And the page says "CL-012-XL"
     And the browser console should have no errors
 
@@ -182,6 +183,11 @@ Feature: Catalog and product pages
     When I press "Add to cart"
     Then the page says "In your cart"
     And the "header" element should contain "Cart (1)"
+    And the focus is still on "Add to cart"
+    And the page fits the window
+    And the page has no accessibility violations
+    When I follow "Go to cart"
+    Then the page shows the heading "Cart"
 
     Examples:
       | browser       |

@@ -135,13 +135,82 @@ test("the lines stay after the short one is lowered", async () => {
   expect(document.activeElement).toBe(main().querySelector("#quantity-A"));
 });
 
-test("after a removal on a freshly loaded cart the heading has the focus", async () => {
+const said = () => root.querySelector('main + [role="status"]')!.textContent;
+const quantity = async (sku: string, value: string) => {
+  const select = main().querySelector<HTMLSelectElement>(`#quantity-${sku}`)!;
+  await act(() => {
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+};
+
+test("a removal is said, and the focus goes to the line that took its place", async () => {
   await open("/cart");
   await has("Item A");
+  expect(said()).toBe("");
+  await act(() => button("Remove Item A").click());
+  await vi.waitFor(() => expect(said()).toBe("Item A was removed from your cart."));
+  expect(document.activeElement).toBe(main().querySelector("#item-B"));
+  // As on a page that was loaded, not moved to.
   main().querySelector("h1")!.removeAttribute("tabindex");
   (document.activeElement as HTMLElement).blur();
+  await act(() => button("Remove Item B").click());
+  await vi.waitFor(() => expect(said()).toBe("Item B was removed from your cart."));
+  expect(document.activeElement).toBe(main().querySelector("h1"));
+});
+
+test("a second removal before the first answer leaves the focus on a line", async () => {
+  lines = ["A", "B", "C"].map(line);
+  await open("/cart");
+  await has("Item C");
+  await act(() => {
+    button("Remove Item C").click();
+    button("Remove Item B").click();
+  });
+  await vi.waitFor(() => expect(said()).toBe("Item B was removed from your cart."));
+  expect(document.activeElement).toBe(main().querySelector("#item-A"));
+});
+
+test("a line that another tab removed takes no focus from the rest", async () => {
+  lines = ["A", "B", "C"].map(line);
+  await open("/cart");
+  await has("Item C");
+  lines = lines.filter((one) => one.sku !== "B");
   await act(() => button("Remove Item A").click());
-  await vi.waitFor(() => expect(document.activeElement).toBe(main().querySelector("h1")));
+  await vi.waitFor(() => expect(document.activeElement).toBe(main().querySelector("#item-C")));
+});
+
+test("the total above a long cart stays while its lines are removed", async () => {
+  lines = ["A", "B", "C", "D"].map(line);
+  await open("/cart");
+  await has("Item D");
+  await act(() => button("Remove Item D").click());
+  await vi.waitFor(() => expect(main().querySelector("#item-D")).toBeNull());
+  expect(main().querySelector(".top")).not.toBeNull();
+});
+
+test("a changed quantity is said, with a label that names the line", async () => {
+  await open("/cart");
+  await has("Item A");
+  expect(main().querySelector('label[for="quantity-A"]')!.textContent).toBe("Quantity of Item A");
+  await quantity("A", "3");
+  await vi.waitFor(() => expect(said()).toBe("Quantity of Item A is now 3."));
+});
+
+test("only a long cart has the total and Check out above its lines", async () => {
+  await open("/cart");
+  await has("Item A");
+  const links = () => [...main().querySelectorAll("a.button")].map((a) => a.textContent);
+  expect(links()).toEqual(["Check out"]);
+  await act(() => render(null, root));
+  lines = ["A", "B", "C", "D"].map(line);
+  forget();
+  await act(() => render(<App />, root));
+  await has("Item D");
+  expect(links()).toEqual(["Check out", "Check out"]);
+  const top = main().querySelector(".top")!;
+  expect(top.textContent).toBe("Total 12.90 EURCheck out");
+  expect(top.compareDocumentPosition(main().querySelector("table")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test.each([

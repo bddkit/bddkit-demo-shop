@@ -2,7 +2,7 @@
 // and a shared link bring the same list.
 
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { useLoad, type Category, type List } from "../catalog";
+import { DEPARTMENTS, useLoad, type Category, type List } from "../catalog";
 import { navigate, useSettled } from "../router";
 import { Loading, Message, NotFound, Plates, title, Unavailable } from "./parts";
 
@@ -111,7 +111,6 @@ export function Listing({ category, query }: { category?: string; query: string 
   const data = refused ? { items: [], total: 0, page: 1 } : list.data;
   const ready = Boolean((!category || found) && data);
   useSettled(ready);
-  if (heading) title(heading);
 
   if (unknown) return <NotFound />;
   if (error && !refused)
@@ -123,6 +122,8 @@ export function Listing({ category, query }: { category?: string; query: string 
         }}
       />
     );
+  // After `NotFound` and `Unavailable`, which name the page themselves.
+  title(heading || (DEPARTMENTS.find((d) => d.slug === category)?.name ?? "Loading"));
   if (category && !found) return <Loading />;
 
   const page = Number(params.get("page") ?? 1);

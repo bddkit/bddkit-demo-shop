@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { beforeEach, expect, test, vi } from "vitest";
+import { loggedIn } from "./account";
 import { App } from "./app";
 import { path, search } from "./router";
 
@@ -152,6 +153,92 @@ test("a plate that names a sold-out variant says so, and its page opens on it", 
   await page.has("No. A-L, shown in black");
   expect(page.root.querySelector<HTMLButtonElement>("main .product button")!.disabled).toBe(true);
   page.close();
+});
+
+test.each([
+  ["/category/books", "Books"],
+  ["/product/amber-jacket", "Loading"],
+  ["/account", "Your account"],
+  ["/orders", "Your orders"],
+  ["/orders/1", "Your order"],
+  ["/checkout", "Checkout"],
+])("%s is named while it loads", (address, name) => {
+  document.title = "the page before";
+  loggedIn.value = undefined;
+  const root = document.createElement("div");
+  act(() => {
+    path.value = address;
+    render(<App />, root);
+  });
+  expect(document.title).toBe(`${name} - bddkit demo shop`);
+  render(null, root);
+});
+
+test("a page keeps its title when the number beside Cart arrives", async () => {
+  let cart!: (response: Response) => void;
+  answer = (url) => (url.endsWith("/cart") ? new Promise((resolve) => (cart = resolve)) : json(garment));
+  await (await sessions()).set("guest", "t1");
+  const page = await show("/product/amber-jacket");
+  await page.has("No. A-S");
+  await vi.waitFor(() => expect(cart).toBeDefined());
+  await act(() => cart(new Response(JSON.stringify({ items: [{ quantity: 1 }] }))));
+  await vi.waitFor(() => expect(page.root.querySelector("header")!.textContent).toContain("Cart (1)"));
+  expect(document.title).toBe("Amber Jacket - bddkit demo shop");
+  page.close();
+  await (await sessions()).remove("guest");
+});
+
+test("a catalog that cannot be reached names the page, and the department does again", async () => {
+  answer = () => refusal(503, "unavailable");
+  const page = await show("/category/books");
+  await page.has("We could not reach our catalog");
+  expect(document.title).toBe("We could not reach our catalog - bddkit demo shop");
+  answer = (url) => (url.endsWith("/categories") ? json({ items: [{ slug: "books", name: "Books", filters: [] }] }) : json({ items: [garment], total: 1, page: 1, per_page: 18 }));
+  await act(() => page.root.querySelector<HTMLButtonElement>("main button")!.click());
+  await page.has("Amber Jacket");
+  expect(document.title).toBe("Books - bddkit demo shop");
+  page.close();
+});
+
+test("a colour that a size changes is said, and only then", async () => {
+  answer = () => json({ ...garment, variants: [...garment.variants, { sku: "A-M", attributes: { size: "M", color: "blue" }, stock: 1 }] });
+  const page = await show("/product/amber-jacket");
+  await page.has("No. A-S");
+  const said = () => page.root.querySelector('main .moved[role="status"]')!.textContent;
+  const radio = (value: string) => page.root.querySelector<HTMLInputElement>(`input[value="${value}"]`)!;
+  expect(said()).toBe("");
+  await act(() => radio("XL").click());
+  expect(said()).toBe("We have no XL in blue. The colour is now black.");
+  await act(() => radio("blue").click());
+  expect(said()).toBe("We have no blue in XL. The size is now S.");
+  // Blue comes in M too: nothing but the pick changes.
+  await act(() => radio("M").click());
+  expect(said()).toBe("");
+  page.close();
+});
+
+test("the button stays usable while it adds, sends once, and leads to the cart", async () => {
+  const puts: ((response: Response) => void)[] = [];
+  const line = { sku: "A-S", quantity: 1 };
+  answer = (url) => (url.includes("cart/items") ? new Promise((resolve) => puts.push(resolve)) : json(url.includes("products/") ? garment : { items: [] }));
+  const page = await show("/product/amber-jacket");
+  await page.has("No. A-S");
+  const button = page.root.querySelector<HTMLButtonElement>("main .product button")!;
+  const link = () => page.root.querySelector('main .note a[href="/cart"]');
+  button.focus();
+  await act(() => {
+    button.click();
+    button.click();
+  });
+  await vi.waitFor(() => expect(puts).toHaveLength(1));
+  expect([button.disabled, button.getAttribute("aria-disabled"), link()]).toEqual([false, "true", null]);
+  await act(() => puts[0]!(new Response(JSON.stringify({ items: [line] }))));
+  await vi.waitFor(() => expect(link()?.textContent).toBe("Go to cart"));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(puts).toHaveLength(1);
+  expect(document.activeElement).toBe(button);
+  page.close();
+  await (await sessions()).remove("guest");
 });
 
 const sessions = () => import("./shop/store");

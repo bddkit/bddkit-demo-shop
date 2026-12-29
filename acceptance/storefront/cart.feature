@@ -53,14 +53,19 @@ Feature: Cart and checkout
     Then the page says "Add 50.00 EUR more for free delivery"
     When I select "2" from "Quantity of Zephyr Handbook"
     Then the page says "Delivery is free"
+    And the shop announces "Quantity of Zephyr Handbook is now 2."
+    And the quantity has its label on a phone
     And the page says "100.00 EUR"
     And the "header" element should contain "Cart (2)"
     And the page fits the window
     And the page has no accessibility violations
     When I select "1" from "Quantity of Zephyr Handbook"
     Then the page says "Add 50.00 EUR more for free delivery"
+    When a cart line gets a name with no place to break
+    Then the page fits the window
     When I press "Remove Zephyr Handbook"
     Then the page says "Your cart is empty"
+    And the shop announces "Zephyr Handbook was removed from your cart."
     And the "header" element should not contain "Cart ("
     And the browser console should have no errors
 
@@ -162,10 +167,11 @@ Feature: Cart and checkout
       | desktop-light |
       | phone-dark    |
 
-  Scenario: Items that did not fit are named after login
+  Scenario Outline: Items that did not fit are named after login, <browser>
     A cart holds 50 different items. The guest's come in SKU order until it is full.
 
-    Given a registered customer
+    Given I use "<browser>" browser
+    And a registered customer
     And the customer confirms the address with the code from the letter
     And the customer logs in
     And the customer sees the profile
@@ -180,8 +186,17 @@ Feature: Cart and checkout
     Then the page says "Your cart was full"
     And the page says "These did not fit: Velvet Laptop"
     And the "header" element should contain "Cart (50)"
+    And the "main .top" element should contain "Check out"
     And the page fits the window
     And the page has no accessibility violations
+    When I remove a line from the middle of the cart
+    Then the shop announces "was removed from your cart."
+    And the page stayed where it was, with the focus on the next line
+
+    Examples:
+      | browser       |
+      | desktop-light |
+      | phone-dark    |
 
   Scenario: A token the shop does not know starts a new cart
     Given I am on "/"
