@@ -63,6 +63,10 @@ async function placeOrder() {
   });
 }
 
+// jsdom has no locks; a browser does, and sends one change of the cart at a time.
+let queue: Promise<unknown> = Promise.resolve();
+Object.defineProperty(navigator, "locks", { value: { request: (_: string, work: () => Promise<unknown>) => (queue = queue.then(work, work)) } });
+
 beforeEach(async () => {
   lines = [line("A"), line("B")];
   sent = [];
