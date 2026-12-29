@@ -78,8 +78,10 @@ export function App() {
             {SHOP}
           </a>
           <div>
-            {/* Neither until the session is known. */}
-            {loggedIn.value !== undefined && <a href={loggedIn.value ? "/account" : "/login"}>{loggedIn.value ? "Your account" : "Log in"}</a>}
+            {/* Neither until the session is known; `.account-place` in base.css holds the place of "Log in". */}
+            <span class="account-place">
+              {loggedIn.value !== undefined && <a href={loggedIn.value ? "/account" : "/login"}>{loggedIn.value ? "Your account" : "Log in"}</a>}
+            </span>
             <a href="/cart">{count.value ? `Cart (${count})` : "Cart"}</a>
           </div>
         </div>

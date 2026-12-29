@@ -40,7 +40,7 @@ Space steps: 4, 8, 14, 22, 28px. The sheet is at most 1240px wide with 28px side
 
 ## Components and states
 
-- **Masthead:** shop name, "Log in" or the profile link, "Cart (n)" ("Cart" while it is empty), then an index row with the four departments and a search field for name or SKU, which holds what the address searches for. The current department is underlined with a 3px rule. The first stop of the Tab key is a "Skip to content" link, seen only while it has the focus.
+- **Masthead:** shop name, "Log in" or the profile link, "Cart (n)" ("Cart" while it is empty), then an index row with the four departments and a search field for name or SKU, which holds what the address searches for. The current department is underlined with a 3px rule. The first stop of the Tab key is a "Skip to content" link, seen only while it has the focus. The account link arrives once the session is known; a place as wide as "Log in" is held for it from the start, so that a phone's header does not grow.
 - **Plate:** drawing, name, one line, then item number and price on one baseline. The whole plate links to the product; the link text is the product name. Hover and focus thicken the border to 2px. A sold-out plate says "Sold out" in `--bad` and stays a link.
 - **Plate grid:** shared borders, three columns, two below 820px. A lead plate may span two rows. The last row is always filled: the last plate spans what is left.
 - **Figure:** large drawing in a ruled box with an italic caption naming the item number and the colour shown.
@@ -50,7 +50,8 @@ Space steps: 4, 8, 14, 22, 28px. The sheet is at most 1240px wide with 28px side
 - **Message:** a ruled box, 2px border in `--bad` or `--rule`, a short heading and the next step. No toast, no modal.
 - **Table:** specifications, cart and order lines. Below 820px a cart line stacks, drawing on the left.
 - **Status:** plain words ("Awaiting payment", "Paid", "Cancelled", "Expired") in a ruled box; "Paid" in `--good`.
-- **Loading:** ruled empty plates of the final size, with "Loading" as text.
+- **Loading:** ruled empty plates of the final size, with "Loading" as text. The footer is not shown until the page is there, so that it is not seen to jump.
+- **Tab icon:** the shop's "b" in paper on a square of light-theme ink, the same in both themes (`web/public/favicon.svg`).
 - **Focus:** 3px `--ink` outline, 2px offset, on every interactive element.
 - **Page title:** every page names itself in the tab's title, as "<name> - bddkit demo shop", also while it loads and when it failed. The home page is the shop's name alone.
 - **A move to another page** (a link, Back, another page of a list) puts the focus on the page's heading, without an outline. A link starts at the top; Back returns to the place the reader left. Filters and sorting leave focus and scroll where they are; from a later page of a list they also go back to the first page, which is a move.

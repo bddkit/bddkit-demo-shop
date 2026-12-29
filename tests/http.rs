@@ -231,6 +231,78 @@ async fn the_api_stays_json_beside_the_storefront() {
 }
 
 #[tokio::test]
+async fn pages_are_compressed_and_the_api_is_not() {
+    let dir = pages("gzip");
+    let long = "let a;".repeat(100);
+    std::fs::write(dir.join("assets/long.js"), &long).unwrap();
+    std::fs::write(dir.join("assets/font.woff2"), &long).unwrap();
+    std::fs::write(dir.join("index.html"), &long).unwrap();
+    let shop = shop_with_pages(&closed().await, &closed().await, Some(dir.clone())).await;
+    // The API is outside the compression layer. The unknown route is refused by
+    // the pages' router, so it also checks that the refusal is outside it.
+    for (path, encoding) in [
+        ("/assets/long.js", Some("gzip")),
+        ("/cart", Some("gzip")),
+        ("/assets/font.woff2", None),
+        ("/api/v1/nowhere", None),
+        ("/api/v1/products", None),
+    ] {
+        let response = get_gzip(&shop, path).await;
+        let got = response.headers().get("content-encoding");
+        assert_eq!(got.map(|v| v.to_str().unwrap()), encoding, "{path}");
+        if encoding.is_some() {
+            assert_eq!(response.headers()["vary"], "accept-encoding", "{path}");
+        }
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn only_an_asset_that_is_there_is_kept_for_long() {
+    let dir = pages("kept");
+    std::fs::write(dir.join("favicon.svg"), "<svg/>").unwrap();
+    let shop = shop_with_pages(&closed().await, &closed().await, Some(dir.clone())).await;
+    let kept = "public, max-age=31536000, immutable";
+    for (path, status, cache) in [
+        ("/assets/app.js", 200, kept),
+        ("/assets/no-such.js", 404, "no-cache"),
+        ("/assets/%2e%2e%2findex.html", 404, "no-cache"),
+        ("/assets/", 200, "no-cache"),
+        ("/favicon.svg", 200, "no-cache"),
+        ("/", 200, "no-cache"),
+    ] {
+        // Then as a browser that has a copy: the answer is 304.
+        for since in [None, Some("Fri, 01 Jan 2100 00:00:00 GMT")] {
+            let mut request = reqwest::Client::new().get(format!("http://{shop}{path}"));
+            if let Some(date) = since {
+                request = request.header("if-modified-since", date);
+            }
+            let response = request.send().await.unwrap();
+            let expected = match (since, status) {
+                (Some(_), 200) => 304,
+                _ => status,
+            };
+            assert_eq!(response.status(), expected, "{path} {since:?}");
+            assert_eq!(
+                response.headers()["cache-control"],
+                cache,
+                "{path} {since:?}"
+            );
+        }
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+async fn get_gzip(shop: &str, path: &str) -> reqwest::Response {
+    reqwest::Client::new()
+        .get(format!("http://{shop}{path}"))
+        .header("accept-encoding", "gzip")
+        .send()
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
 async fn a_folder_without_the_page_stops_the_start() {
     let mut config = common::stand_config().await;
     config.web_dir = Some(std::env::temp_dir().join("shop-no-pages"));
