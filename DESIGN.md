@@ -40,12 +40,12 @@ Space steps: 4, 8, 14, 22, 28px. The sheet is at most 1240px wide with 28px side
 
 ## Components and states
 
-- **Masthead:** shop name, "Log in" or the profile link, "Cart (n)" ("Cart" while it is empty), then an index row with the four departments and a search field for name or SKU. The current department is underlined with a 3px rule.
+- **Masthead:** shop name, "Log in" or the profile link, "Cart (n)" ("Cart" while it is empty), then an index row with the four departments and a search field for name or SKU, which holds what the address searches for. The current department is underlined with a 3px rule. The first stop of the Tab key is a "Skip to content" link, seen only while it has the focus.
 - **Plate:** drawing, name, one line, then item number and price on one baseline. The whole plate links to the product; the link text is the product name. Hover and focus thicken the border to 2px. A sold-out plate says "Sold out" in `--bad` and stays a link.
 - **Plate grid:** shared borders, three columns, two below 820px. A lead plate may span two rows. The last row is always filled: the last plate spans what is left.
 - **Figure:** large drawing in a ruled box with an italic caption naming the item number and the colour shown.
 - **Button:** full width in a form, at least 44px high. Primary is filled; secondary is a 1px border; a destructive action is secondary with `--bad` text. A busy button keeps its width, is disabled and says what it is doing ("Adding…"). "Add to cart", which stays on its page, is only marked disabled (`aria-disabled`), so that it keeps the focus.
-- **Field:** visible label above, 1px border, 44px high. An error is a line in `--bad` below the field, tied to it with `aria-describedby`; typed text is kept. What the browser checks by itself (a required field, an email address) is told by the browser's own message.
+- **Field:** visible label above, 1px border, 44px high. An error is a line in `--bad` below the field, tied to it with `aria-describedby`; typed text is kept. What the browser checks by itself (a required field, an email address, the length of a new password) is told by the browser's own message. A new password has at least 8 characters, and a line under its field says so; the page alone can hold that, since the password never leaves it. A field stands 8px under its label, clear of the focus ring.
 - **Choice (size, colour):** joined boxes backed by radio buttons. Selected is filled. Sold out is struck through, disabled, and says "sold out".
 - **Message:** a ruled box, 2px border in `--bad` or `--rule`, a short heading and the next step. No toast, no modal.
 - **Table:** specifications, cart and order lines. Below 820px a cart line stacks, drawing on the left.
@@ -54,7 +54,9 @@ Space steps: 4, 8, 14, 22, 28px. The sheet is at most 1240px wide with 28px side
 - **Focus:** 3px `--ink` outline, 2px offset, on every interactive element.
 - **Page title:** every page names itself in the tab's title, as "<name> - bddkit demo shop", also while it loads and when it failed. The home page is the shop's name alone.
 - **A move to another page** (a link, Back, another page of a list) puts the focus on the page's heading, without an outline. A link starts at the top; Back returns to the place the reader left. Filters and sorting leave focus and scroll where they are; from a later page of a list they also go back to the first page, which is a move.
-- **Motion:** none beyond a 150ms border change on hover. A status that changes by itself is announced through `aria-live="polite"`.
+- **Forced colours:** choices, the current item and filled buttons stay told apart: a selected choice takes the system's selection colours, only the current item has an underline, and a filled button has a transparent border that the theme paints.
+- **Large text:** at twice the text size a phone does not scroll sideways; a long price in a plate or above the choices may wrap.
+- **Motion:** none. A status that changes by itself is announced through `aria-live="polite"`.
 
 ## Voice
 
@@ -85,7 +87,7 @@ One SVG drawing per kind of product, 20 in all: projector, tablet, monitor, lapt
 ### Catalog and product pages (#52)
 
 - **Home:** page title and one shopkeeper sentence for the featured shelf, then the plate grid with a lead plate, then the four departments as a ruled list with what each holds. No hero banner. The featured shelf is the first five garments by name. Its title is styled as the page title; the level-one heading is the shop's name, hidden from view because the masthead shows it.
-- **Category and search:** page title with the count, filters as a ruled column on the left (a disclosure above the grid on a phone), sorting above the grid, plates, pages below. Nothing found says so and offers to clear the filters. A filter is a select with "Any", the price range is two number fields, and "Show results" applies them all at once. Sorting and pages are links. Search has the price range only, since the other filters belong to a department. 18 plates a page fill two and three columns.
+- **Category and search:** page title with the count, filters as a ruled column on the left (a disclosure above the grid on a phone), sorting above the grid, plates, pages below. Nothing found says so and offers to clear the filters. A filter is a select with "Any", the price range is two number fields, and "Show results" applies them all at once. On a phone "Show results" closes the panel and leaves the focus on it. The closed panel says how many filters are chosen, "Filters (2)", and a "Clear the filters" link below it is there whenever one is. Sorting and pages are links. Search has the price range only, since the other filters belong to a department. 18 plates a page fill two and three columns.
 - **Item number:** the SKU of the variant that the drawing shows: the one searched by SKU, else the best match of the filters that is in stock, else a sold-out match, which the plate marks "Sold out"; without filters, the first in stock by size.
 - **Product:** figure on the left three fifths; name, description, price, choices, "Add to cart", specification table with the SKU on the right. When a picked size or colour changes the other one, a line below the choices says what changed and why. After an item is added, the message below the button links to the cart. On a phone the figure comes first. Unknown product and unavailable catalog are messages with a link home.
 

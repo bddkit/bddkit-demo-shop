@@ -78,6 +78,17 @@ resources:
           args: ["--blink-settings=preferredColorScheme=0"]
           mobileEmulation:
             deviceMetrics: {width: 390, height: 844, pixelRatio: 3}
+    # A desktop with forced colours, as a contrast theme of Windows. Only
+    # contrast.feature holds it.
+    contrast:
+      browser: chrome
+      url: http://127.0.0.1:4444
+      base_url: https://local-demo-shop.bddkit.dev
+      headless: false
+      capabilities:
+        acceptInsecureCerts: true
+        goog:chromeOptions:
+          args: ["--force-high-contrast"]
   # Reads axe-core, which ../install-bddkit.sh downloads.
   exec:
     host:

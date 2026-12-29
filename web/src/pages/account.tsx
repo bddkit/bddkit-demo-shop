@@ -26,11 +26,17 @@ export function Heading({ children }: { children: string }) {
   return <h1>{children}</h1>;
 }
 
-export function Field({ id, label, error, ...input }: { id: string; label: string; error?: ComponentChildren } & InputHTMLAttributes<HTMLInputElement>) {
+export function Field({ id, label, hint, error, ...input }: { id: string; label: string; hint?: string; error?: ComponentChildren } & InputHTMLAttributes<HTMLInputElement>) {
+  const about = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
     <div>
       <label for={id}>{label}</label>
-      <input id={id} required aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} {...input} />
+      <input id={id} required aria-invalid={error ? true : undefined} aria-describedby={about || undefined} {...input} />
+      {hint && (
+        <p id={`${id}-hint`} class="line">
+          {hint}
+        </p>
+      )}
       {error && (
         <p id={`${id}-error`} class="error" role="alert">
           {error}
@@ -110,7 +116,8 @@ export function Register({ query }: { query: string }) {
         <Field id="email" label="Email" type="email" autocomplete="username" maxLength={254} defaultValue={email.value} error={under("email", <a href={`/login${query}`}>Log in instead</a>)} />
         <Field id="name" label="Name" autocomplete="name" maxLength={200} />
         <Field id="phone" label="Phone" type="tel" autocomplete="tel" maxLength={32} />
-        <Field id="password" label="Password" type="password" autocomplete="new-password" />
+        {/* The shop never gets the password, so only the page can ask for a length. */}
+        <Field id="password" label="Password" type="password" autocomplete="new-password" minLength={8} hint="At least 8 characters." />
         <Above>{under(undefined)}</Above>
         <p class="line">{DEMO}</p>
         <button disabled={Boolean(busy)}>{busy ?? "Create account"}</button>

@@ -42,7 +42,12 @@ const address = (base: string, params: URLSearchParams) => (params.size ? `${bas
 
 function Filters({ base, params, filters }: { base: string; params: URLSearchParams; filters: Category["filters"] }) {
   const form = useRef<HTMLFormElement>(null);
-  const [wide] = useState(() => globalThis.matchMedia?.("(min-width: 820px)").matches ?? true);
+  const summary = useRef<HTMLElement>(null);
+  const isWide = () => globalThis.matchMedia?.("(min-width: 820px)").matches ?? true;
+  const [wide] = useState(isWide);
+  // What the panel has chosen, and the address without it.
+  const chosen = [...params.keys()].filter((name) => /^(attr\.|price_)/.test(name));
+  const without = new URLSearchParams([...params].filter(([name]) => name === "q" || name === "sort"));
   // The fields follow the address, also after Back.
   useLayoutEffect(() => {
     for (const field of form.current!.elements as unknown as HTMLInputElement[]) {
@@ -53,40 +58,59 @@ function Filters({ base, params, filters }: { base: string; params: URLSearchPar
 
   const apply = (event: Event) => {
     event.preventDefault();
-    const next = new URLSearchParams();
-    for (const [name, value] of params) if (name === "q" || name === "sort") next.set(name, value);
+    const next = new URLSearchParams(without);
     for (const [name, value] of new FormData(form.current!)) {
       const text = String(value);
       if (text) next.set(name, name.startsWith("price_") ? String(Math.round(Number(text) * 100)) : text);
     }
     next.sort();
     navigate(address(base, next));
+    // A phone puts the panel away: the reader is left at it, above the list.
+    if (isWide()) return;
+    form.current!.closest("details")!.open = false;
+    summary.current!.focus();
+  };
+
+  // The link goes away with what it cleared, so the focus goes to the panel first:
+  // the button above the link, or the summary where the panel is closed or has one.
+  const clearing = () => {
+    const open = form.current!.closest("details")!.open;
+    (open && isWide() ? form.current!.querySelector("button")! : summary.current!).focus();
   };
 
   return (
-    <details class="filters" open={wide}>
-      <summary>Filters</summary>
-      <form ref={form} onSubmit={apply} aria-label="Filters">
-        {filters.map(({ name, values }) => (
-          <label key={name}>
-            {LABELS[name] ?? name}
-            <select name={`attr.${name}`}>
-              <option value="">Any</option>
-              {values.map((value) => (
-                <option value={String(value)}>{value}</option>
-              ))}
-            </select>
-          </label>
-        ))}
-        {PRICES.map(([name, label]) => (
-          <label key={name}>
-            {label}
-            <input name={name} type="number" min="0" step="0.01" />
-          </label>
-        ))}
-        <button>Show results</button>
-      </form>
-    </details>
+    <div class="filters">
+      <details open={wide}>
+        <summary ref={summary}>{chosen.length ? `Filters (${chosen.length})` : "Filters"}</summary>
+        <form ref={form} onSubmit={apply} aria-label="Filters">
+          {filters.map(({ name, values }) => (
+            <label key={name}>
+              {LABELS[name] ?? name}
+              <select name={`attr.${name}`}>
+                <option value="">Any</option>
+                {values.map((value) => (
+                  <option value={String(value)}>{value}</option>
+                ))}
+              </select>
+            </label>
+          ))}
+          {PRICES.map(([name, label]) => (
+            <label key={name}>
+              {label}
+              <input name={name} type="number" min="0" step="0.01" />
+            </label>
+          ))}
+          <button>Show results</button>
+        </form>
+      </details>
+      {chosen.length > 0 && (
+        <p class="clear">
+          <a href={address(base, without)} onClick={clearing}>
+            Clear the filters
+          </a>
+        </p>
+      )}
+    </div>
   );
 }
 
