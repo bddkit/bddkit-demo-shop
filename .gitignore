@@ -24,3 +24,4 @@ rustc-ice-*.txt
 #.idea/
 ca.crt
 acceptance/axe.min.js*
+acceptance/video/*.mp4

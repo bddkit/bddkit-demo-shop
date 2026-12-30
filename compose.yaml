@@ -186,6 +186,9 @@ services:
       SE_NODE_OVERRIDE_MAX_SESSIONS: "true"
       # The address given to bddkit for the console and network connection.
       SE_NODE_GRID_URL: http://127.0.0.1:4444
+      # The screen, which `video` films. ./acceptance/video/record.sh makes it smaller.
+      SE_SCREEN_WIDTH: ${BROWSER_WIDTH:-1920}
+      SE_SCREEN_HEIGHT: ${BROWSER_HEIGHT:-1080}
     ports:
       - "127.0.0.1:4444:4444"
     depends_on:
@@ -211,6 +214,8 @@ services:
       DISPLAY_CONTAINER_NAME: localhost
       SE_VIDEO_RECORD_STANDALONE: "true"
       SE_VIDEO_FILE_NAME: auto
+      SE_SCREEN_WIDTH: ${BROWSER_WIDTH:-1920}
+      SE_SCREEN_HEIGHT: ${BROWSER_HEIGHT:-1080}
     volumes:
       - videos:/videos
 

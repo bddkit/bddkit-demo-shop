@@ -112,6 +112,13 @@ jobs:
       - name: bddkit run (storefront)
         if: ${{ !cancelled() && steps.storefront-doctor.outcome == 'success' }}
         run: bddkit run --config acceptance/storefront/bddkit.yaml --artifacts-dir artifacts
+      # Static only: the recording is not made here, and this finds a step or a
+      # template of it that is gone.
+      - name: bddkit doctor (video)
+        if: ${{ !cancelled() && steps.bddkit.outcome == 'success' }}
+        run: |
+          bddkit doctor --config acceptance/video/bddkit.yaml | tee doctor.txt
+          grep -qx 'no problems found' doctor.txt
       # After the main run: it rotates the key, loads the seed again and pauses
       # Vault for the whole stand.
       - name: bddkit doctor (maintenance)
