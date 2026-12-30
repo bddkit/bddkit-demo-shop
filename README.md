@@ -6,6 +6,8 @@ A small shop that shows what one [bddkit](https://github.com/bddkit/bddkit) scen
 
 A bddkit scenario buys a book by clicks: a guest's cart, registration with the code from the letter, login, checkout, the card at the payment provider and the paid order. Notes on the page say what happens out of sight. [Record the video](#record-the-video) makes it on your own stand.
 
+![The purchase by clicks, with notes on the page](docs/purchase.gif)
+
 ## Storefront
 
 The pages are in [`web/`](web/): Preact and TypeScript, built with Vite, with a router of its own. The image builds them and the shop serves them from the folder in `SHOP_WEB_DIR`. A path outside `/api`, `/webhooks` and `/healthz` returns the page with 200, so a deep link survives a reload; an unknown address shows a page that says so. Without the setting the shop has no pages. The page runs its own scripts and styles only (`Content-Security-Policy`).
